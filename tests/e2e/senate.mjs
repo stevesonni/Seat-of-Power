@@ -57,6 +57,12 @@ const notes = await g.page.evaluate(() => JSON.parse(localStorage.getItem("sop_n
 check(notes >= 3 || /Defeated/.test(t), "the Senate notebook fills (" + notes + " notes)");
 const career = await g.page.evaluate(() => JSON.parse(localStorage.getItem("sop_career") || "[]"));
 check(/Defeated/.test(t) || career.some(c => c.office === "senator"), "the term is recorded in the career");
+// Re-elected: another term (a player, 28 Nov 2026: "multiple senate runs").
+if (/Re-elected|elected you its President/.test(t)) {
+  const nb = await g.page.evaluate(() => { const b = [...document.querySelectorAll("button")].find(x => /Serve term 2 in the Senate/.test(x.textContent)); if (b) b.click(); return !!b; });
+  check(nb, "a re-elected senator can serve another term"); await g.wait(1200);
+  { const t2 = (await g.txt()).replace(/\s+/g, " "); console.log("  T2:", t2.slice(0, 500)); check(/Term 2 · Year 1 of 4/i.test(t2), "term 2 begins in the Senate"); }
+} else console.log("  (not re-elected this run: the next-term button is not checked)");
 check(!g.errors.length, "no page errors (" + g.errors.join(" | ") + ")");
 await g.browser.close(); srv.close();
 console.log(fails ? fails + " FAILED" : "ALL PASSED"); process.exit(fails ? 1 : 0);

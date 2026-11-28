@@ -401,7 +401,7 @@ const api = {
     const day = new Date().toISOString().slice(0, 10), c = fbCount.get(id);
     const n = c && c.day === day ? c.n : 0; if (n >= 5) return { _code: 429, error: "enough_today" };
     fbCount.set(id, { day, n: n + 1 });
-    const rec = { at: new Date().toISOString(), player: id, name: userOf(b, b.session), rating, like, dislike, want, where: clip(b.where, 40), year: clip(b.year, 20), state: clip(b.state, 40) };
+    const rec = { at: new Date().toISOString(), player: id, name: userOf(b, b.session), rating, like, dislike, want, where: clip(b.where, 40), year: clip(b.year, 20), state: clip(b.state, 40), broken: clip(b.broken, 300), taps: clip(b.taps, 400) }; // broken: the button the player says failed; taps: the last buttons they pressed
     fs.mkdirSync(DATA, { recursive: true }); fs.appendFileSync(FEEDBACK, JSON.stringify(rec) + "\n");
     return { ok: true };
   },
@@ -579,7 +579,7 @@ http.createServer(async (req, res) => {
         + '<h2 style="margin:22px 0 8px">What players choose</h2><div class="m" style="margin-bottom:8px">Anonymous: each player counts once per answer. <a href="?key=' + encodeURIComponent(FEEDBACK_KEY) + '&format=stats">as JSON</a></div>' + statsHtml
         + '<h2 style="margin:22px 0 8px">Messages</h2>'
         + (rows.length ? rows.slice(0, 1000).map(r => '<div class="c"><div class="m">' + esc(r.at.replace("T", " ").slice(0, 16)) + ' · ' + esc(r.name || "a player") + (r.rating ? ' · ' + "★".repeat(r.rating) + "☆".repeat(5 - r.rating) : "") + (r.where ? ' · on ' + esc(r.where) : "") + (r.year ? ' · ' + esc(r.year) : "") + (r.state ? ' · ' + esc(r.state) : "") + '</div>'
-          + (r.like ? '<div><span class="w">Likes:</span> ' + esc(r.like) + '</div>' : "") + (r.dislike ? '<div><span class="l">Does not like:</span> ' + esc(r.dislike) + '</div>' : "") + (r.want ? '<div><span class="w">Wants better:</span> ' + esc(r.want) + '</div>' : "") + '</div>').join("") : '<p>No feedback yet.</p>')
+          + (r.like ? '<div><span class="w">Likes:</span> ' + esc(r.like) + '</div>' : "") + (r.dislike ? '<div><span class="l">Does not like:</span> ' + esc(r.dislike) + '</div>' : "") + (r.want ? '<div><span class="w">Wants better:</span> ' + esc(r.want) + '</div>' : "") + (r.broken ? '<div><span class="l">Button that did not work:</span> ' + esc(r.broken) + '</div>' : "") + (r.taps ? '<div style="color:#6b7a70;font-size:13px">Last taps: ' + esc(r.taps) + '</div>' : "") + '</div>').join("") : '<p>No feedback yet.</p>')
         + '</main>';
       res.writeHead(200, { ...baseHeaders, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); return res.end(html);
     }

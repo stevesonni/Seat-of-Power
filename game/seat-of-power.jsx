@@ -11602,12 +11602,46 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
     const pImg = opt.id === "print" ? "scenes/cbn-printing-press" : opt.id === "force" ? (st.id === "asuu" ? "scenes/empty-lecture-hall" : "scenes/soldiers-substation") : opt.id === "divert" ? "backgrounds/project-site-stalled" : R.end || R.suspend ? U.table : U.bg;
     if (R.paper) setTimeout(() => paper(R.paper[0], R.paper[1], R.paper[2], "./art/" + pImg + ".webp"), 300);
   };
+  /* A visit to the godfather, once a year (a player, 28 Nov 2026: "a more expanded godfather role… more politicking").
+     Each choice shows what it costs and what it risks before you pick it. His blessing is political capital. */
+  const gfAlive = () => !!(cast && cast.godfather) && !["dead", "opposition", "freed"].includes(stc.gf);
+  const visitGodfather = () => {
+    const nm = (cast.godfather && cast.godfather.name) || "Your godfather", rel = godfatherRel, mood = rel >= 60 ? "pleased" : rel < 35 ? "angry" : "worried";
+    const mark = () => setStc(p => ({ ...p, gfVisit: turn }));
+    const out = (o) => ({ img: "./art/characters/godfather-" + (o.tone === "bad" ? "angry" : "pleased") + ".webp", icon: "🎩", ...o });
+    openTable({ id: "gf_visit", sealKind: "briefing", title: "At " + nm + "'s house", sub: "Once a year · the long veranda, after dark", bg: "veranda-night",
+      by: { name: nm, role: "Your godfather · " + (rel >= 60 ? "close to you" : rel >= 45 ? "watching you" : rel >= 25 ? "cold" : "hostile"), img: "./art/characters/godfather" + (mood === "worried" ? "-worried" : mood === "angry" ? "-angry" : "") + ".webp" },
+      declaration: rel >= 60 ? "“My son! Sit, sit. You have done well. Now: what do you need, and what have you brought?”" : rel >= 35 ? "“You remember the road to my house. Good. Some people forget, once they are in Government House.”" : "“So the Excellency comes. You have not been loyal. Speak quickly.”",
+      decision: { title: "What do you bring him?", brief: "Your relationship: " + rel + "/100. The party listens to him; the House listens to the party.",
+        options: [
+          { label: "Ask for his blessing", note: rel >= 45 ? "He tells the party you are his. It costs nothing today; he will ask a favour later." : "He is too cold to give it. He may laugh you out.", chips: rel >= 45 ? [{ text: "+1 political capital", color: CL.grn }, { text: "Party +4", color: CL.grn }, { text: "He will ask a favour", color: CL.org }] : [{ text: "Small chance he agrees", color: CL.red }],
+            run: () => { mark(); const ok = rel >= 45 || Math.random() < .2;
+              if (!ok) { setGodfatherRel(v => cl100(v - 5)); addL("🎩 " + nm + " refused his blessing: \u201cCome back when you remember who made you.\u201d", "political"); return out({ title: "No blessing", text: nm + " sends you away. The party hears that he is cold to you.", tone: "bad", rows: [{ l: "Relationship", v: "−5", good: false }] }); }
+              setStc(p => ({ ...p, capEarned: SYS.earnCapital(p.capEarned, turn, "the godfather's blessing"), gfFavour: (p.gfFavour || 0) + 1 })); setS(p => ({ ...p, pStab: cl100(p.pStab + 4) })); setGodfatherRel(v => cl100(v - 3));
+              addL("🎩 " + nm + " gave his blessing: the party falls in line (+1 political capital, party +4). He will want something back.", "political");
+              return out({ title: "His blessing", text: "He calls the party chairman while you sit there. By morning the party is behind you. He will want something back.", tone: "good", rows: [{ l: "Political capital", v: "+1", good: true }, { l: "Party", v: "+4", good: true }] }); } },
+          { label: "Bring an envelope (₦0.5B)", note: "Cash for 'his people'. He warms to you; the money leaves the treasury quietly.", chips: [{ text: "₦0.5B", color: CL.org }, { text: "Relationship +15", color: CL.grn }, { text: "Corruption +2%", color: CL.red }],
+            run: () => { if (!spendB(.5, "An envelope for " + nm)) return null; mark(); setGodfatherRel(v => cl100(v + 15)); setS(p => ({ ...p, cor: cl(p.cor + .02) }));
+              addL("🎩 You brought " + nm + " ₦0.5B for 'his people'. He is warm again.", "political");
+              return out({ title: "He smiles", text: "The envelope disappears into his agbada. \u201cYou are a good son.\u201d", tone: "good", rows: [{ l: "Relationship", v: "+15", good: true }, { l: "Corruption", v: "+2%", good: false }] }); } },
+          { label: "Give him two appointments", note: "His men become a commissioner's deputy and a board chairman. Cheap today; they answer to him.", chips: [{ text: "Relationship +10", color: CL.grn }, { text: "Approval −1", color: CL.red }, { text: "Corruption +1%", color: CL.red }],
+            run: () => { mark(); setGodfatherRel(v => cl100(v + 10)); scFx({ app: -1 }); setS(p => ({ ...p, cor: cl(p.cor + .01) }));
+              addL("🎩 Two of " + nm + "'s men were appointed. The press calls it jobs for the boys.", "political");
+              return out({ title: "His men are in", text: "Two of his loyalists take their seats. The newspapers notice.", tone: "good", rows: [{ l: "Relationship", v: "+10", good: true }, { l: "Approval", v: "−1", good: false }] }); } },
+          { label: "Tell him the days of sharing are over", note: "The people will cheer if it gets out. He will not forget.", chips: [{ text: "Approval +3", color: CL.grn }, { text: "Relationship −25", color: CL.red }, { text: "⚠️ About 1 in 3: he turns against you", color: CL.red }],
+            run: () => { mark(); setGodfatherRel(v => cl100(v - 25)); scFx({ app: 3 }); const war = Math.random() < .35;
+              if (war) setStc(p => ({ ...p, gf: "enemy" }));
+              addL("🎩 You told " + nm + " the sharing is over." + (war ? " He has sworn to end you." : " He went quiet."), war ? "crisis" : "political");
+              return out({ title: war ? "He declares war" : "He goes quiet", text: war ? "By midnight his loyalists in the House are counting votes against you." : "He says nothing. That is worse than shouting.", tone: "bad", rows: [{ l: "Approval", v: "+3", good: true }, { l: "Relationship", v: "−25", good: false }].concat(war ? [{ l: "Godfather", v: "now your enemy", good: false }] : []) }); } },
+        ] } });
+  };
   /* Opportunities (a player, 28 Nov 2026: "A lot of things come and go… I see the visit the President as a governor and
      then it's gone"): the once-a-year chances, in one place on both Today layouts, with what is left of the year, and
      what was missed last year. */
   const oppList = () => { const T0 = stc.tori || {}, out = [];
     if (!NAT && opens(2)) out.push({ id: "visit", icon: "✈️", ico: "icon-visit-president", nm: "Visit the President", what: "Ask Abuja for money, a federal project or a favour.", done: stc.visitYear === turn, missed: turn > 2 && (stc.visitYear || 0) < turn - 1, go: () => setVisitOpen(true), btn: "Plan it" });
     if (!NAT && opens(2) && SYS.neighboursOf(state).length) out.push({ id: "trade", icon: "🤝", nm: "Trade mission to a neighbour", what: "Their crops for your factories, your goods for their markets.", done: interNow().last === turn, go: startVisit, btn: "Plan it" });
+    if (gfAlive() && opens(2)) out.push({ id: "gf", icon: "🎩", nm: "Visit your godfather", what: "His blessing, an envelope, appointments, or a clean break.", done: stc.gfVisit === turn, go: visitGodfather, btn: "Visit" });
     if (turn >= 2) out.push({ id: "space", icon: "🎙️", nm: "Host a Space on Tori", what: "Go live: three questions, no script.", done: T0.space === turn, go: () => { setStreetOpen(true); setToriTab("home"); }, btn: "Open Tori" });
     if (NAT && turn >= 2 && !(stc.trade && stc.trade.stance)) out.push({ id: "eac", icon: "📈", nm: "Convene the Economic Advisory Council", what: "Set the country's trade stance for the term.", done: false, go: () => conveneEAC(), btn: "Convene" });
     return out; };
@@ -18983,7 +19017,7 @@ const SenateCareer = ({ stats, profile, onExit, onPresident }) => {
       <div style={{ textAlign: "center", marginTop: 6 }}><Bt v="ghost" onClick={onExit}>Back</Bt></div>
     </Frame>;
   }
-  const kicker = G.step === "session" ? "Year " + SYS.sessionYear(G.n) + " of 4 · session " + (G.n % 2 === 1 ? 1 : 2) + " · " + (G.committee ? "Chair, " + G.committee : "Backbencher") : "";
+  const kicker = G.step === "session" ? ((G.term || 1) > 1 ? "Term " + G.term + " · " : "") + "Year " + SYS.sessionYear(G.n) + " of 4 · session " + (G.n % 2 === 1 ? 1 : 2) + " · " + (G.committee ? "Chair, " + G.committee : "Backbencher") : "";
 
   if (G.step === "race") {
     const wk = G.race.week;
@@ -19151,6 +19185,9 @@ const SenateCareer = ({ stats, profile, onExit, onPresident }) => {
     </Cd>}
     <Cd style={{ marginTop: 10 }}><div style={{ fontSize: fz.s, color: "#1d3a5c" }}>📘 Senate notebook: {senNotes().length} of {SEN_NOTE_KEYS().length} notes found.</div><Bt v="secondary" onClick={() => setBook(true)} style={{ marginTop: 8 }}>Open the notebook</Bt></Cd>
     <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
+      {/* Another term (a player, 28 Nov 2026: "multiple senate runs"). Senators have no term limit: seniority brings
+          standing in Abuja, and the district grows tired of the same face. */}
+      {(G.ending === "reelected" || G.ending === "senate_president") && <Bt data-sop-next-term onClick={() => { trk("senate_next_term", String((G.term || 1) + 1)); up(p => { const q = SYS.applyFx(p, { clout: 6, home: -4 }); return { ...q, term: (p.term || 1) + 1, step: "session", n: 1, over: false, ending: null, reRes: null, items: buildItems(q, 1) }; }); }}>🏛️ Serve term {(G.term || 1) + 1} in the Senate →</Bt>}
       {rec && (G.ending === "reelected" || G.ending === "senate_president") && onPresident && <Bt onClick={() => onPresident(rec)}>🇳🇬 Run for President →</Bt>}
       <Bt v="secondary" onClick={restart}>Play the Senate again</Bt>
       <Bt v="ghost" onClick={() => { restart(); onExit(); }}>Back to the title</Bt>

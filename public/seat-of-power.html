@@ -635,6 +635,9 @@
       }
       /* Feedback from players: what they like, what they do not like and what they want better.
          SOP_feedbackForm({ where, year, state }). Sent with SOP_feedback (sop-vatar.js). */
+      // The last buttons pressed, sent with feedback so "a button did not work" names it (a player, 28 Nov 2026).
+      window.SOP_taps = [];
+      document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('button'); if (!b) return; var t = (b.getAttribute('aria-label') || b.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40); if (!t) return; window.SOP_taps.push(t); if (window.SOP_taps.length > 8) window.SOP_taps.shift(); }, true);
       window.SOP_feedbackForm = function (ctx) {
         ctx = ctx || {};
         var back = document.createElement('div');
@@ -648,6 +651,7 @@
           + '<label style="display:block;font-weight:800;font-size:15px;margin-bottom:4px">What do you like?</label><textarea class="fb-l" maxlength="1500" rows="2" style="width:100%;box-sizing:border-box;border:1px solid #d9cfb9;border-radius:12px;padding:10px;font:inherit;margin-bottom:10px;background:#fff" placeholder="What you enjoy, or want us to keep"></textarea>'
           + '<label style="display:block;font-weight:800;font-size:15px;margin-bottom:4px">What do you not like?</label><textarea class="fb-a" maxlength="1500" rows="3" style="width:100%;box-sizing:border-box;border:1px solid #d9cfb9;border-radius:12px;padding:10px;font:inherit;margin-bottom:10px;background:#fff" placeholder="Anything that annoyed, confused or bored you"></textarea>'
           + '<label style="display:block;font-weight:800;font-size:15px;margin-bottom:4px">What do you want to see better, or added?</label><textarea class="fb-b" maxlength="1500" rows="3" style="width:100%;box-sizing:border-box;border:1px solid #d9cfb9;border-radius:12px;padding:10px;font:inherit;margin-bottom:8px;background:#fff" placeholder="Your idea for the game"></textarea>'
+          + '<label style="display:block;font-weight:800;font-size:15px;margin-bottom:4px">Did a button not work? Which one?</label><input class="fb-k" maxlength="300" placeholder="e.g. Open Projects on the desk" style="width:100%;box-sizing:border-box;border:1px solid #d9cfb9;border-radius:12px;padding:10px 12px;font:500 16px \'Plus Jakarta Sans\',sans-serif;margin-bottom:10px" />'
           + '<div class="fb-msg" style="min-height:20px;font-size:14px;color:#a3271c;margin-bottom:6px"></div>'
           + '<div style="display:flex;gap:8px"><button type="button" class="fb-x" style="flex:1;min-height:50px;border-radius:999px;border:1px solid #d9cfb9;background:transparent;font:800 17px \'Plus Jakarta Sans\',sans-serif;cursor:pointer;color:#5b6b61">Not now</button><button type="button" class="fb-go" style="flex:2;min-height:50px;border-radius:999px;border:0;background:#0b6b42;color:#fff;font:800 18px \'Plus Jakarta Sans\',sans-serif;cursor:pointer">Send</button></div>';
         var row = card.querySelector('.fb-stars');
@@ -659,10 +663,10 @@
         back.onclick = function (e) { if (e.target === back) close(); };
         var go = card.querySelector('.fb-go'), msg = card.querySelector('.fb-msg');
         go.onclick = function () {
-          var a = card.querySelector('.fb-a').value.trim(), b = card.querySelector('.fb-b').value.trim(), l = card.querySelector('.fb-l').value.trim();
-          if (!a && !b && !l && !stars) { msg.textContent = 'Tell us something first.'; return; }
+          var a = card.querySelector('.fb-a').value.trim(), b = card.querySelector('.fb-b').value.trim(), l = card.querySelector('.fb-l').value.trim(), k = card.querySelector('.fb-k').value.trim();
+          if (!a && !b && !l && !k && !stars) { msg.textContent = 'Tell us something first.'; return; }
           go.disabled = true; go.textContent = 'Sending…';
-          var send = window.SOP_feedback ? window.SOP_feedback({ rating: stars, like: l, dislike: a, want: b, where: ctx.where || '', year: ctx.year || '', state: ctx.state || '' }) : Promise.reject(new Error('offline'));
+          var send = window.SOP_feedback ? window.SOP_feedback({ rating: stars, like: l, dislike: a || (k ? 'A button did not work.' : ''), want: b, broken: k, taps: (window.SOP_taps || []).join(' › '), where: ctx.where || '', year: ctx.year || '', state: ctx.state || '' }) : Promise.reject(new Error('offline'));
           send.then(function () {
             card.innerHTML = '<div style="text-align:center;padding:18px 6px"><div style="font-size:52px">🙏</div><div style="font:800 24px Fraunces,Georgia,serif;margin:6px 0">Thank you</div><div style="color:#5b6b61">Your message is with the makers.</div><button type="button" style="margin-top:16px;width:100%;min-height:50px;border-radius:999px;border:0;background:#0b6b42;color:#fff;font:800 18px \'Plus Jakarta Sans\',sans-serif;cursor:pointer">Back to the game</button></div>';
             card.querySelector('button').onclick = close;
