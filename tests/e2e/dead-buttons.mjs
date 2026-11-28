@@ -15,12 +15,14 @@ await g.page.evaluate(() => { const b = [...document.querySelectorAll("button")]
 const fresh = async (k) => { await g.page.reload(); await g.wait(1600); await g.click(/^Continue/); await g.wait(1200); await g.page.evaluate((k) => window.SOP.navTest(k), k); await g.wait(700);
   for (let i = 0; i < 4; i++) { if (!(await g.click(/^(Got it|Okay)$/))) break; await g.wait(300); } };
 const snap = () => g.page.evaluate(() => document.body.innerText.length + "|" + document.body.innerText.slice(0, 4000) + "|" + document.querySelectorAll("[role=dialog],[aria-modal]").length + "|" + location.href + "|" + (localStorage.getItem("sop_save") || "").length);
+// The tab for the page you are on does nothing when pressed again, by design.
+const HERE = { gov: "Today", hub: "Compound", econ: "Economy", tre: "💰 Treasury", prj: "Projects", con: "Constitution", cab: "Cabinet", min: "Ministries", coun: "Councils", ppl: "Public", bio: "Your biography" };
 const dead = [];
 for (const k of PAGES) {
   await fresh(k);
   const labels = await g.page.evaluate(() => [...new Set([...document.querySelectorAll("button")].filter(b => b.offsetParent && !b.disabled && b.getAttribute("aria-selected") !== "true" && b.getAttribute("aria-pressed") !== "true" && !b.getAttribute("aria-current") && !/\b(on|active|sel|selected)\b/.test(b.className || "") && getComputedStyle(b).backgroundColor !== "rgb(31, 74, 44)").map(b => (b.textContent || b.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim()).filter(Boolean))]);
   let n = 0;
-  for (const L of labels.filter(l => !SKIP.test(l)).slice(0, 30)) {
+  for (const L of labels.filter(l => !SKIP.test(l) && l !== HERE[k]).slice(0, 30)) {
     await fresh(k); const a = await snap();
     const hit = await g.page.evaluate((L) => { const b = [...document.querySelectorAll("button")].find(x => x.offsetParent && !x.disabled && (x.textContent || x.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim() === L); if (!b) return false; b.scrollIntoView({ block: "center" }); b.click(); return true; }, L);
     if (!hit) continue; n++; await g.wait(900);
@@ -29,5 +31,6 @@ for (const k of PAGES) {
   console.log("page " + k + ": " + n + " buttons pressed");
 }
 console.log(dead.length ? "Buttons that changed nothing:\n  " + dead.join("\n  ") : "Every button did something.");
-console.log(g.errors.length ? "Page errors: " + [...new Set(g.errors)].join(" | ") : "No page errors.");
-await g.browser.close(); srv.close(); process.exit(dead.length || g.errors.length ? 1 : 0);
+const errs = [...new Set(g.errors)].filter(e => !/Clipboard/.test(e)); // the test browser may not write to the clipboard (Share)
+console.log(errs.length ? "Page errors: " + errs.join(" | ") : "No page errors.");
+await g.browser.close(); srv.close(); process.exit(dead.length || errs.length ? 1 : 0);
