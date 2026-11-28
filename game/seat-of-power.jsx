@@ -5521,7 +5521,7 @@ const AdviserDesk = ({ name, say, why, action, onAction, onLater, alert, soundOn
 // What changed because of the last decision.
 const Consequence = ({ text, icon = "✅" }) => text ? <div className="sp-con" role="status"><span aria-hidden="true" style={{ fontSize: 20 }}>{icon}</span><span><b>What changed:</b> {text}</span></div> : null;
 
-const ProjectsView = ({ year, projects, loans = [], flow, onFlow, needs, lgas, groups, federal, ministries, roomM, onConfirmPlan, onApplyLoan, onAcceptOffer, onAward, onAction, onOpenStep, nextOf, agendaLeft, adviser, soundOn, onSound, onNeedMinistry, survive, onSpeaker, lastYear = 8 }) => {
+const ProjectsView = ({ capLeft = null, capWord = "big moves", year, projects, loans = [], flow, onFlow, needs, lgas, groups, federal, ministries, roomM, onConfirmPlan, onApplyLoan, onAcceptOffer, onAward, onAction, onOpenStep, nextOf, agendaLeft, adviser, soundOn, onSound, onNeedMinistry, survive, onSpeaker, lastYear = 8 }) => {
   const F0 = flow;
   // Where a draft goes (one place or several), and what its ministry can manage (SYS.estimate).
   const placesOf = (d) => (d.lgas && d.lgas.length ? d.lgas : [d.lga]).filter(Boolean);
@@ -5556,7 +5556,7 @@ const ProjectsView = ({ year, projects, loans = [], flow, onFlow, needs, lgas, g
       {gate && <Situation tone="warn" head={(adviser || "Your adviser") + ": “Your Excellency, who will run it? We have no Commissioner for " + gate.name + ".”"} text={(/^[aeiou]/i.test(SYS.UNIT[d.type].nm) ? "An " : "A ") + SYS.UNIT[d.type].nm.toLowerCase() + " needs its own ministry to plan it and run it after the ribbon. Create the Ministry of " + gate.name + " (" + naira(gate.cost) + " a year) and this project can start."} />}
       {gate && onNeedMinistry && <Actions><button className="sp-btn" onClick={() => onNeedMinistry(gate)}>{gate.icon} Create the Ministry of {gate.name}</button></Actions>}
       {d.type && est && <>
-        <Tiles items={[["Cost to build", SYS.fmtM(est.buildM)], est.facility && ["To equip", SYS.fmtM(est.equipM)], est.facility && ["To run", SYS.fmtM(est.opsPerYearM) + "/yr"], ["Expected", est.months + " months"]]} />
+        <Tiles items={[["Cost to build", SYS.fmtM(est.buildM)], est.facility && ["To equip", SYS.fmtM(est.equipM)], est.facility && ["To run", SYS.fmtM(est.opsPerYearM) + "/yr"], ["Expected", est.months + " months"], capLeft != null && [capWord.replace(/^./, c => c.toUpperCase()), SYS.WORKS[d.type] ? "Free: small works" : capLeft > 0 ? "Uses 1 · " + capLeft + " left" : "None left this year", !SYS.WORKS[d.type] && capLeft <= 0 ? "bad" : null]]} />
           <button className="sp-opt" data-sop-speed style={{ marginTop: 8, width: "100%", textAlign: "left" }} aria-pressed={!!d.second} onClick={() => onFlow({ ...F0, draft: { ...d, second: !d.second } })}><b style={{ display: "block", fontSize: 16 }}>{d.second ? "✓ Sped up: " + est.months + " months" : "⚡ Speed it up: " + Math.ceil(est.months0 / 2) + " months"}</b><span style={{ fontSize: 14, color: "#5b665f" }}>{d.second ? "A second contractor is on site (+25% on the cost). Tap to go back to " + est.months0 + " months." : "A second contractor on site halves the time, for 25% more."}</span></button>
         <div style={{ display: "grid", gridTemplateColumns: TALL() ? "1fr" : "1fr 1fr", gap: "0 12px" }}>
           <div>{spLab("Name")}<input value={d.title || ""} onChange={e => onFlow({ ...F0, draft: { ...d, title: e.target.value } })} style={spField} /></div>
@@ -6588,6 +6588,10 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
     // last year's flagship promise earns one more (on top of the cabinet, the Chief of Staff and approval).
     if (pillarOn("capital")) { const F0 = stcRef.current && stcRef.current.flagship, kept = turn > 1 && F0 && F0.targets && (F0.met || 0) >= Math.min(F0.targets, turn - 1);
       B.parts = [{ l: "Your mandate as " + (NAT ? "President" : "Governor"), n: 2 }, ...(kept ? [{ l: "You kept your flagship promise", n: 1 }] : []), ...B.parts]; B.n = B.parts.reduce((a, x) => a + x.n, 0); }
+    { const R = stcRef.current || {}, E = R.capEarned, C = R.capCarry; // earned this year; saved from last year
+      if (C && C.turn === turn && C.n > 0) B.parts = [...B.parts, { l: "Saved from last year", n: C.n }];
+      if (E && E.turn === turn && E.n > 0) B.parts = [...B.parts, { l: "Earned this year: " + E.why.join(", "), n: E.n }];
+      B.n = B.parts.reduce((a, x) => a + x.n, 0); }
     return B; };
   const CAP = pillarOn("capital"), movesWord = CAP ? "political capital" : "big moves";
   const agendaSizeNow = () => SYS.agendaSize(setup?.level || "medium", agendaBonusNow().n);
@@ -9586,6 +9590,7 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
         if (F1.news && F1.news.kind === "rejected") notes.push(["📜 The House threw out the " + F1.news.nm + " a second time.", "political"]);
       }
     }
+    next.capCarry = SYS.carryCapital(agendaLeftNow, turn + 1); // one unused point of political capital carries over
     /* The credit rating, once a year (SYS.creditRating; a player's feedback, 27 Nov 2026). A state is rated like Agusto & Co.
        rates states; the country by the international agencies. A change makes the front page; loans price it in. */
     try { const RT = SYS.creditRating({ debtB: s.debt || 0, revB: SYS.revenueB(s), arrears: next.arrears || 0, defaults: (next.recalls || []).filter(x => x.stage === "refused" || x.stage === "forced").length, cor: s.cor || 0, imfFails: NAT ? ((next.imf || {}).fails || 0) : 0, sovereign: NAT }), R0 = next.rating;
@@ -10584,7 +10589,7 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
     if (P.choice === "increase") approved = e.buildM;
     if (P.choice === "reduce") { qty = Math.max(1, Math.floor(d.qty * P.approvedM / e.buildM)); note = "Scope reduced to " + qty + " " + e.unit + "s to fit " + SYS.fmtM(P.approvedM) + "."; }
     if (P.choice === "proceed") note = "Approved " + SYS.fmtM(approved) + " for a scope costing " + SYS.fmtM(e.buildM) + ", against the warning.";
-    if (!takeAgenda("project", d.title, "prj:" + d.title)) return;
+    if (!takeAgenda(SYS.WORKS[d.type] ? "small" : "project", d.title, "prj:" + d.title)) return;
     const id = "p_" + turn + "_" + hashStr(d.title + qty) % 100000;
     const proj = SYS.makeProject({ id, title: d.title.trim(), type: d.type, qty, lga: d.lga, lgas: places, perf, federal: NAT, second: !!d.second, state: NAT ? null : state, costF: (d.costF || 1) * (SEAT.priceF || 1), pick: d.pick, years: d.years || (d.tAdd ? e.years + d.tAdd : undefined), ministryId: d.ministryId, need: d.need || null, approvedM: approved, thisYearM: Math.min(approved, P.thisYearM), year: turn, decision: note, proposal: { text: d.description || null, assumptions: d.assumptions || [] } });
     const needsLoan = P.choice === "finance" || overRoom;
@@ -10763,7 +10768,7 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
     else if (act === "suspend") { n = SYS.suspend(p, turn); text = "Work stops. " + SYS.fmtM(p.spentM) + " spent so far."; }
     else if (act === "resume") { n = { ...p, status: "in_progress", decisions: [...p.decisions, { year: turn, text: "Resumed." }] }; text = "Work resumes."; }
     else if (act === "abandon") { n = SYS.abandon(p, turn); text = SYS.fmtM(p.spentM) + " is sunk and " + SYS.fmtM(SYS.remainingM(p)) + " of work will never be done."; tone = "bad"; scWiki("Controversies", "Abandoned " + p.title + " after spending " + SYS.fmtM(p.spentM) + "."); }
-    else if (act === "equip") { if (!canAfford(SYS.toB(p.equipM), "Equipping " + p.title)) return; if (!takeAgenda("project", "Equip " + p.title, "equip:" + p.id)) return; if (!spendB(SYS.toB(p.equipM), "Equipping " + p.title)) return; n = SYS.equip(p, turn); text = "Equipped for " + SYS.fmtM(p.equipM) + "." + (n.staffed ? "" : " It still needs staff."); }
+    else if (act === "equip") { if (!canAfford(SYS.toB(p.equipM), "Equipping " + p.title)) return; if (!takeAgenda("small", "Equip " + p.title, "equip:" + p.id)) return; if (!spendB(SYS.toB(p.equipM), "Equipping " + p.title)) return; n = SYS.equip(p, turn); text = "Equipped for " + SYS.fmtM(p.equipM) + "." + (n.staffed ? "" : " It still needs staff."); }
     else if (act === "staff") { n = SYS.staff(p, turn); text = "Staff hired: " + SYS.fmtM(p.opsPerYearM) + " a year, every year, from now on." + (n.equipped ? "" : " It still needs equipment."); }
     else if (act === "repair") { const c = SYS.repairCostM(p); if (!spendB(SYS.toB(c), "Repairing " + p.title)) return; n = SYS.repair(p, turn); text = "Defects repaired for " + SYS.fmtM(c) + "."; }
     setProjects(prev => prev.map(x => x.id === id ? n : x));
@@ -11601,7 +11606,7 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
      then it's gone"): the once-a-year chances, in one place on both Today layouts, with what is left of the year, and
      what was missed last year. */
   const oppList = () => { const T0 = stc.tori || {}, out = [];
-    if (!NAT && opens(2)) out.push({ id: "visit", icon: "✈️", nm: "Visit the President", what: "Ask Abuja for money, a federal project or a favour.", done: stc.visitYear === turn, missed: turn > 2 && (stc.visitYear || 0) < turn - 1, go: () => setVisitOpen(true), btn: "Plan it" });
+    if (!NAT && opens(2)) out.push({ id: "visit", icon: "✈️", ico: "icon-visit-president", nm: "Visit the President", what: "Ask Abuja for money, a federal project or a favour.", done: stc.visitYear === turn, missed: turn > 2 && (stc.visitYear || 0) < turn - 1, go: () => setVisitOpen(true), btn: "Plan it" });
     if (!NAT && opens(2) && SYS.neighboursOf(state).length) out.push({ id: "trade", icon: "🤝", nm: "Trade mission to a neighbour", what: "Their crops for your factories, your goods for their markets.", done: interNow().last === turn, go: startVisit, btn: "Plan it" });
     if (turn >= 2) out.push({ id: "space", icon: "🎙️", nm: "Host a Space on Tori", what: "Go live: three questions, no script.", done: T0.space === turn, go: () => { setStreetOpen(true); setToriTab("home"); }, btn: "Open Tori" });
     if (NAT && turn >= 2 && !(stc.trade && stc.trade.stance)) out.push({ id: "eac", icon: "📈", nm: "Convene the Economic Advisory Council", what: "Set the country's trade stance for the term.", done: false, go: () => conveneEAC(), btn: "Convene" });
@@ -11611,7 +11616,7 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}><b style={{ fontSize: tall ? TS(18) : TS(26), color: CL.txt }}>Opportunities this year</b>
         <span style={{ fontSize: tall ? TS(14) : TS(20), color: open.length ? CL.org : CL.grn, fontWeight: 700 }}>{open.length ? open.length + " open · they close when you end the year" : "All taken this year"}</span></div>
       {L.map(x => <div key={x.id} data-sop-opp={x.id} style={{ display: "grid", gridTemplateColumns: "auto 1fr auto", gap: 10, alignItems: "center", padding: "8px 0", borderTop: "1px solid " + CL.bdr, marginTop: 6 }}>
-        <span style={{ fontSize: tall ? 24 : 32 }}>{x.icon}</span>
+        {x.ico ? <Ico n={x.ico} s={tall ? 40 : 56} /> : <span style={{ fontSize: tall ? 24 : 32 }}>{x.icon}</span>}
         <div style={{ minWidth: 0 }}><b style={{ fontSize: tall ? TS(16) : TS(23), color: CL.txt }}>{x.nm}</b>
           <div style={{ fontSize: tall ? TS(14) : TS(20), color: CL.td }}>{x.done ? "Done this year. Next chance in January." : x.what}{!x.done && x.missed ? " You missed it last year." : ""}</div></div>
         {x.done ? <span style={{ color: CL.grn, fontWeight: 800, whiteSpace: "nowrap" }}>✓ Done</span> : <Bt onClick={x.go} style={{ whiteSpace: "nowrap" }}>{x.btn}</Bt>}
@@ -11693,6 +11698,7 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
       try { window.SOP_outcome({ icon: W.icon || "🛠️", img: "./art/" + SYS.WORKS[p.type].art + ".webp", alt: "./art/" + SYS.WORKS[p.type].alt + ".webp", title: "Finished: " + p.title, text: (poor ? "Done, but done badly: " + (p.contractor || "the contractor") + " cut corners. " : "") + (W.text || ""), tone: poor ? "bad" : "good",
         rows: [{ l: "How well it was done", v: Math.round(eff * 100) + "%", good: !poor }, ...(W.mood && W.lga ? [{ l: "People in " + W.lga, v: "+" + Math.round(W.mood * eff), good: true }] : [])] }); } catch (e) {}
       return; }
+    setStc(x => ({ ...x, capEarned: SYS.earnCapital(x.capEarned, turn, "a project opened") }));
     const k = PROJ_STAT[p.type]; if (!k) return;
     const eff = typeof p.effective === "number" ? p.effective : .8, size = +(p.cost || p.baseCost || 1);
     const gain = k === "igr" ? Math.round(Math.min(1.5, size * .12) * eff * 10) / 10 : Math.round(Math.min(.06, .01 + size * .006) * eff * 1000) / 1000;
@@ -11880,6 +11886,7 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
       setS(p => { const n = { ...p }; if (k === "app") n.app = cl100(n.app + v); else if (k === "corM") n.cor = cl(n.cor + v); else if (k === "lit") n.lit = cl(n.lit + v); else if (k === "hp") n.hp = cl(n.hp + v); return n; });
     });
     setSkApp(p => { const n = { ...p }; Object.entries(bill.sk || {}).forEach(([k, v]) => { if (n[k] !== undefined) n[k] = cl100(n[k] + v); }); return n; });
+    setStc(p => ({ ...p, capEarned: SYS.earnCapital(p.capEarned, turn, "a law signed") }));
     addL("📜 BILL SIGNED: " + bill.nm + " passed by " + (NAT ? "the National Assembly" : "House") + note + " and signed into law.", "policy"); fedVoice(bill.id, "sign"); track("assent_" + bill.id, "sign");
     // The front page is the announcement, with what the law changes.
     const fxLine = Object.entries(bill.fx || {}).map(([k, v]) => ({ app: "Approval", corM: "Corruption", lit: "Literacy", hp: "Health" }[k] || k) + " " + (v > 0 ? "+" : "−") + (Math.abs(v) < 1 ? Math.round(Math.abs(v) * 100) + "%" : Math.abs(v))).join(" · ");
@@ -17208,6 +17215,12 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
                   return <button key={o.id} data-sop-local-opt={o.id} className="sp-opt" onClick={() => answerLocal(localAsk, o)} style={{ textAlign: "left" }}>
                     <b style={{ fontSize: 16, display: "block" }}>{o.l}</b>
                     <span style={{ fontSize: 14, color: CL.tm }}>{o.d} <b style={{ color: f > 1.001 ? CL.org : f < .999 ? CL.grn : CL.td }}>{cost.charAt(0).toUpperCase() + cost.slice(1)}{o.tAdd ? ", " + o.tAdd + " more year" + (o.tAdd > 1 ? "s" : "") : ""}.</b></span>
+                    {/* What can happen later, before you choose (a player, 28 Nov 2026: "It would be nice to explain what the actions I'm taking would cost… It's a bit hard flying blind") */}
+                    {(fxChips(o.fx || {}).length > 0 || o.risk || o.good) && <span data-sop-opt-preview style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+                      {fxChips(o.fx || {}).map((c, j) => <span key={j} className="ds-chip" style={{ color: c.color || CL.tm, background: (c.color || CL.tm) + "12" }}>{c.text}</span>)}
+                      {o.risk && <span className="ds-chip" style={{ color: CL.red, background: CL.red + "12" }}>⚠️ {o.risk.p >= .5 ? "Likely" : o.risk.p >= .25 ? "About 1 in " + Math.round(1 / o.risk.p) : "Small chance"}: {String(o.risk.title).toLowerCase()}</span>}
+                      {o.good && <span className="ds-chip" style={{ color: CL.grn, background: CL.grn + "12" }}>✓ Later: {String(o.good.text).split(/[.:;]/)[0].toLowerCase()}</span>}
+                    </span>}
                   </button>; })}
                 <button data-sop-local-cancel onClick={() => setLocalAsk(null)} style={{ minHeight: 44, borderRadius: 14, border: 0, background: "none", color: CL.td, fontWeight: 700, fontSize: 15, cursor: "pointer", fontFamily: F.b }}>Not now</button>
               </div>
@@ -17370,7 +17383,7 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
           {gold && goldOpen && <GoldView D={gold} year={turn} onChoose={chooseGold} onClose={() => setGoldOpen(false)} />}
         </OL>
         <OL show={!!pflow}>
-          {pflow && <ProjectsView year={turn} projects={projects || []} loans={loans} flow={pflow} onFlow={setPflow} needs={openNeedsForProj} lgas={getLGAs(state)} groups={placeGroups()} federal={NAT} ministries={ministries} roomM={roomM} onConfirmPlan={confirmPlan} onApplyLoan={applyLoan} onAcceptOffer={acceptOfferNow} onAward={awardProject} onSpeaker={speakerContract} onAction={projAction} onOpenStep={openStep} onNeedMinistry={(cat) => { resumeFlow.current = pflow; setPflow(null); openNewMinistry(cat); }} nextOf={nextOf} agendaLeft={agendaLeftNow} survive={projSurvive} lastYear={MT} adviser={saOffice.adviser && saOffice.adviser.name} soundOn={soundOn} onSound={() => { try { setSoundOn(window.SOP_soundOn(!window.SOP_soundOn())); } catch (e) {} }} />}
+          {pflow && <ProjectsView capLeft={agendaLeftNow} capWord={movesWord} year={turn} projects={projects || []} loans={loans} flow={pflow} onFlow={setPflow} needs={openNeedsForProj} lgas={getLGAs(state)} groups={placeGroups()} federal={NAT} ministries={ministries} roomM={roomM} onConfirmPlan={confirmPlan} onApplyLoan={applyLoan} onAcceptOffer={acceptOfferNow} onAward={awardProject} onSpeaker={speakerContract} onAction={projAction} onOpenStep={openStep} onNeedMinistry={(cat) => { resumeFlow.current = pflow; setPflow(null); openNewMinistry(cat); }} nextOf={nextOf} agendaLeft={agendaLeftNow} survive={projSurvive} lastYear={MT} adviser={saOffice.adviser && saOffice.adviser.name} soundOn={soundOn} onSound={() => { try { setSoundOn(window.SOP_soundOn(!window.SOP_soundOn())); } catch (e) {} }} />}
         </OL>
         <OL show={!!secr}>
           {secr && <SecretariatView year={turn} ministries={ministries} cases={cases.filter(c => !c.agency || c.stage === "decided" || c.stage === "closed" || (c.stage === "findings" && !stc.hos))} commits={commits} focus={secr} agendaLeft={agendaLeftNow}

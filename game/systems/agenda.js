@@ -29,7 +29,7 @@ export const agendaSize = (level, bonus = 0) => (AGENDA_SIZE[level] || AGENDA_SI
 // Bills and executive orders do not use the big moves: the House sits for only so many bills a year,
 // and every order adds to the charge of ruling by decree.
 export const BILLS_A_YEAR = 3;
-export const FREE_KINDS = ["bill", "order"];
+export const FREE_KINDS = ["bill", "order", "small"]; // small: neighbourhood works and equipping a finished project (a player, 28 Nov 2026: political capital "is stifling the gameplay")
 
 const cur = (ag, turn) => (ag && ag.turn === turn ? { free: [], ...ag } : { turn, used: [], free: [] });
 export const agendaUsed = (ag, turn) => cur(ag, turn).used.length;
@@ -55,3 +55,9 @@ export const spendAgenda = (ag, turn, level, { kind, label, key }, bonus = 0) =>
    runs once per year: a second click, a refresh or a reload of a save made
    after it ran does nothing. `done` is the last year already resolved. */
 export const canResolveYear = (done, turn) => (Number(done) || 0) < turn;
+
+/* Political capital earned and saved (a player, 28 Nov 2026). Earned in the year: a law signed, a project opened,
+   up to EARN_MAX a year. Saved: one unused point carries into the next year. */
+export const EARN_MAX = 2, CARRY_MAX = 1;
+export const earnCapital = (rec, turn, why) => { const r = rec && rec.turn === turn ? rec : { turn, n: 0, why: [] }; if (r.n >= EARN_MAX) return r; return { turn, n: r.n + 1, why: [...r.why, why] }; };
+export const carryCapital = (left, nextTurn) => ({ turn: nextTurn, n: Math.max(0, Math.min(CARRY_MAX, left || 0)) });

@@ -72,3 +72,12 @@ test("speeding a project up halves the expected months, for 25% more", () => {
   const rail = SYS.estimate("rail", 120, { federal: true }), fr = SYS.estimate("rail", 120, { federal: true, second: true });
   assert.ok(rail.years >= 4 && fr.months === Math.ceil(rail.months / 2) && fr.years <= 2, rail.months + " → " + fr.months);
 });
+test("political capital: earned up to 2 a year, one unused point carries over; small works are free", () => {
+  let r = SYS.earnCapital(null, 3, "a law signed"); r = SYS.earnCapital(r, 3, "a project opened"); r = SYS.earnCapital(r, 3, "another");
+  assert.equal(r.n, 2); assert.deepEqual(r.why, ["a law signed", "a project opened"]);
+  assert.equal(SYS.earnCapital(r, 4, "new year").n, 1, "a new year starts again");
+  assert.deepEqual(SYS.carryCapital(3, 5), { turn: 5, n: 1 }); assert.equal(SYS.carryCapital(0, 5).n, 0);
+  const full = { turn: 1, used: Array.from({ length: 8 }, (_, i) => ({ key: "k" + i })), free: [] };
+  assert.equal(SYS.spendAgenda(full, 1, "medium", { kind: "project", label: "Road" }).ok, false);
+  assert.equal(SYS.spendAgenda(full, 1, "medium", { kind: "small", label: "Potholes" }).ok, true, "small works never run out");
+});

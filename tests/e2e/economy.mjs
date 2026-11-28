@@ -22,6 +22,7 @@ if (process.env.SH) await g.page.screenshot({ path: process.env.SH + "/economy.p
 await g.page.evaluate(() => { const b = [...document.querySelectorAll("[data-sop-econ-overview] button")].find(x => /^Build/.test(x.textContent.trim())); b && b.click(); }); await g.wait(1500);
 const t2 = (await g.txt()).replace(/\s+/g, " ");
 check(/Who owns the (cassava processing plant|cocoa processing plant|cement plant)\?/.test(t2) && /The state builds and runs it/.test(t2) && /A partnership with an investor/.test(t2), "Build asks who owns it: the state, a partnership, or the investor");
+check(/About 1 in 3: a white elephant/.test(t2) && /Small chance: the partner wants more|About 1 in \d: the partner wants more|Small chance/.test(t2), "each owner shows its risk before you choose (" + ((t2.match(/⚠️[^⚠✓]{0,50}/g) || []).join(" | ")) + ")");
 // The state builds it: it goes to contract like any project (owner, 28 Nov 2026: "This didn't go through the normal contract procedure").
 await g.page.evaluate(() => { const b = document.querySelector('[data-sop-local-opt="state"]'); b && b.click(); }); await g.wait(1500);
 const t3 = (await g.txt()).replace(/\s+/g, " ");

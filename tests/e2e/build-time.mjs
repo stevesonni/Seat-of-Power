@@ -15,6 +15,7 @@ const t = (await g.txt()).replace(/\s+/g, " "), m = t.match(/Expected (\d+) mont
 console.log("  " + (m ? m[0] : t.slice(0, 300)));
 check(ok && m && +m[1] > 0 && +m[1] <= 48, "the road proposal shows the expected build time in months");
 check(!/Takes about \d+ year/i.test(t), "and not \"Takes about 2 years\"");
+check(/(big moves|political capital) Uses 1 · \d+ left/i.test(t), "and what it uses of this year's big moves (" + ((t.match(/(big moves|political capital) [^A-Z]{0,30}/i) || [""])[0]) + ")");
 await g.page.evaluate(() => document.querySelector("[data-sop-speed]").click()); await g.wait(500);
 const t2 = (await g.txt()).replace(/\s+/g, " "), m2 = t2.match(/Expected (\d+) months/i);
 console.log("  sped up: " + (m2 ? m2[0] : "?"));
