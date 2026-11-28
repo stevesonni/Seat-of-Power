@@ -3,7 +3,32 @@
 
 
 
-## The adviser's "Unblock…" works (27 Nov, latest)
+## Two players' feedback, answered (28 Nov, latest)
+
+- **Strikes** (Gozie: "If there is more than one strike and I open one, I will never be able to get to the other"):
+  - The strike cards showed only on the full Today screen, so half of players (the simple Today of the A/B test) never saw them.
+  - Tori's link always opened the first strike.
+  - Now every strike shows on both layouts, each with its own roundtable, and Tori's link opens the right one, or the list when there are several. When both rounds with a union are used, the card says talks reopen in January. Test: `tests/e2e/strikes-board.mjs`.
+- **Things that come and go** (Gozie: "I see the visit the President… and then it's gone"):
+  - An **Opportunities** tray on both layouts lists the once-a-year chances: visit the President, a trade mission, visit your godfather, host a Space, and the Economic Advisory Council for the President.
+  - It shows what is done, says they close when the year ends, and notes a missed visit.
+  - Before the year ends, the adviser gives one last call if any are still open. Test: `tests/e2e/opportunities.mjs`.
+- **Costs before choosing** (Gozie: "flying blind"):
+  - Programme choices (who owns a plant, how a programme is done locally) now show their effects, their risk in plain words ("About 1 in 3: a white elephant") and any later bonus.
+  - The project proposal shows what it uses of the year's big moves.
+- **Political capital** (Gozie: "stifling the gameplay"; the top-row meter stays removed, as decided on 20 Nov):
+  - Small works and equipping a finished project are free.
+  - You earn more during the year: a law signed, a project opened, or the godfather's blessing, up to 2 a year.
+  - One unused point carries into the next year.
+- **Broken buttons** (Chisom):
+  - The feedback form asks which button did not work, and sends the last 8 buttons the player pressed; both show on the feedback page.
+  - `tests/e2e/dead-buttons.mjs` presses every button on the main pages and lists any that change nothing.
+- **More politicking** (Chisom):
+  - **Visit your godfather**, once a year: ask his blessing (+1 political capital, party +4, he will want a favour), bring an envelope (₦0.5B), give him two appointments, or tell him the sharing is over (approval +3; about 1 in 3, he turns against you).
+  - **Senators serve more terms**: a re-elected senator can go on to term 2, 3 and so on, gaining standing in Abuja while the district tires of the same face. Test: `tests/e2e/senate.mjs`.
+- **Not built this round:** new offices (Deputy Governor, Minister, Speaker) are each a full career. Conflict and violence events already exist widely (convoys, ambushes, thugs, plots).
+
+## The adviser's "Unblock…" works (27 Nov)
 
 - **What the owner saw:** "Unblock Patch the potholes on the busiest road" → Open Projects did nothing useful, many times.
 - **Why:** the button only opened the list; a suspended project had no button to resume it (a dead end); and an abandoned project kept the advice up forever, though nothing could be done.
