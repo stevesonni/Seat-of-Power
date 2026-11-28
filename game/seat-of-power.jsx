@@ -6737,7 +6737,7 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
   const actPrev = React.useRef(actCount);
   useEffect(() => { if (actCount > actPrev.current) lastActTurn.current = turn; actPrev.current = actCount; }, [actCount]);
   const councilsOk = NAT ? !!(fedCouncils && fedCouncils.fec && fedCouncils.nsc) : !!council;
-  const needSetup = !ministries || !ministries.length || !councilsOk;
+  const needSetup = !((window.SOP_TEST || {}).setupDone) && (!ministries || !ministries.length || !councilsOk); // setupDone: tests only
   // A gentler first year (pillar "stagger"): the Chief of Staff forms an interim cabinet and calls the palaces together;
   // the commissioners and rulers bring their matters from year 2.
   useEffect(() => { if (!pillarOn("stagger") || NAT || turn !== 1 || !needSetup) return; const t = setTimeout(() => { try { silentSeat.current = true;
@@ -8146,7 +8146,7 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
   const toriH = () => SYS.toriHeat(toriCtx(), stc.tori || {});
   const toriTool = (t) => {
     if (t.fix) { setStreetOpen(false); setToriRespond(false);
-      if (t.fix === "treasury") { setNav("tre"); } else if (t.fix === "roundtable") { const st0 = Object.values((stc.labour || {}).strikes || {}).find(x => x && x.on); if (st0) setTable({ id: st0.id }); } else if (t.fix === "visit") { setVisitOpen(true); } else if (t.fix === "projects") { setNav("prj"); } else if (t.fix === "needs") { setNav("gov"); setTodayMore(true); setNeedsAll(true); } else setNav("cab");
+      if (t.fix === "treasury") { setNav("tre"); } else if (t.fix === "roundtable") { const on = Object.values((stc.labour || {}).strikes || {}).filter(x => x && x.on); const can = on.filter(x => roundsLeft(x.id) > 0); if (on.length > 1 || !can.length) { setNav("gov"); setTimeout(() => { try { document.querySelector("[data-sop-strikes]").scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {} }, 400); } else setTable({ id: can[0].id }); } else if (t.fix === "visit") { setVisitOpen(true); } else if (t.fix === "projects") { setNav("prj"); } else if (t.fix === "needs") { setNav("gov"); setTodayMore(true); setNeedsAll(true); } else setNav("cab");
       return; }
     const T = stc.tori || {}, used = (T.tools || {})[turn] || {}, H = toriH(), R = SYS.toolResult(t, toriCtx(), H, rng(hashStr("tool" + turn + t.id + pName))(), used);
     setStc(p => { const T0 = p.tori || {}, U = { ...((T0.tools || {})[turn] || {}), [t.id]: 1, apologies: (((T0.tools || {})[turn] || {}).apologies || 0) + (R.count ? 1 : 0) };
@@ -11606,12 +11606,12 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
       else if (st.mou) items.push({ id: st.id, head: U.short + " MoU: " + naira(st.mou.owed) + " due next year", line: "Suspended. Miss the payment and they walk out again.", bg: U.bg, obj: "mou-document", quiet: true });
     });
     if (!items.length) return null;
-    return <div style={{ maxWidth: tall ? 900 : 1320, margin: tall ? "0 0 12px" : "0 auto 16px", display: "grid", gap: 10 }}>{items.map(it => <div key={it.id} style={{ borderRadius: 16, overflow: "hidden", border: "2px solid " + (it.quiet ? CL.org : CL.red), background: "linear-gradient(90deg, rgba(20,10,10,.88), rgba(20,10,10,.6)), url(./art/" + it.bg + ".webp) center/cover", color: "#fff", padding: tall ? "12px 14px" : "18px 22px", position: "relative" }}>
+    return <div data-sop-strikes style={{ maxWidth: tall ? 900 : 1320, margin: tall ? "0 0 12px" : "0 auto 16px", display: "grid", gap: 10 }}>{items.length > 1 && items.filter(x => !x.quiet).length > 1 && <div style={{ fontWeight: 800, color: CL.red, fontSize: tall ? TS(15) : TS(22) }}>✊ {items.filter(x => !x.quiet).length} at once: talk to each union on its own; one does not wait for another.</div>}{items.map(it => <div key={it.id} style={{ borderRadius: 16, overflow: "hidden", border: "2px solid " + (it.quiet ? CL.org : CL.red), background: "linear-gradient(90deg, rgba(20,10,10,.88), rgba(20,10,10,.6)), url(./art/" + it.bg + ".webp) center/cover", color: "#fff", padding: tall ? "12px 14px" : "18px 22px", position: "relative" }}>
       {it.obj && <img src={"./art/objects/" + it.obj + ".webp"} alt="" style={{ position: "absolute", right: tall ? 8 : 16, top: tall ? 8 : 12, height: tall ? 40 : 64, opacity: .95, filter: "drop-shadow(0 4px 8px rgba(0,0,0,.5))" }} />}
       <b style={{ display: "flex", alignItems: "center", gap: 8, fontSize: tall ? TS(20) : TS(30), marginBottom: 4, paddingRight: it.obj ? (tall ? 46 : 76) : 0 }}>{it.icon && <Ico n={it.icon} s={tall ? 26 : 38} />}{it.head}</b>
       <div style={{ fontSize: tall ? TS(16) : TS(23), opacity: .9, marginBottom: it.quiet ? 0 : 10, lineHeight: 1.4 }}>{it.line}</div>
       {!it.quiet && <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-        {roundsLeft(it.id) > 0 ? <Bt onClick={() => setTable({ id: it.id })}><Ico n="icon-roundtable" s={tall ? 22 : 30} style={{ marginRight: 6 }} />Roundtable · {roundsLeft(it.id)} left</Bt> : <span style={{ fontSize: tall ? TS(16) : TS(22), fontWeight: 700 }}>No more talks this year. The strike goes on.</span>}
+        {roundsLeft(it.id) > 0 ? <Bt onClick={() => setTable({ id: it.id })}><Ico n="icon-roundtable" s={tall ? 22 : 30} style={{ marginRight: 6 }} />Roundtable · {roundsLeft(it.id)} left</Bt> : <span style={{ fontSize: tall ? TS(16) : TS(22), fontWeight: 700 }}>Both rounds of talks with {(SYS.UNIONS[it.id] || {}).short || "them"} are used this year; they reopen in January. The strike goes on.</span>}
         {it.id === "ult" && ["vat", "levy", "property"].includes(L.ult.cause) && <Bt v="ghost" onClick={() => { reverseCause(L.ult.cause); setStc(p => ({ ...p, labour: { ...(p.labour || {}), ult: null } })); scFx({ app: 2 }); try { window.SOP_outcome({ present: { img: "./art/characters/" + SYS.UNIONS.nlc.img(NAT) + "-pleased.webp", bg: "./art/scenes/nlc-march.webp", name: SYS.UNIONS.nlc.leader(NAT), text: "The government has listened. The ultimatum is withdrawn.", ok: "Continue" } }); } catch (e) {} setTimeout(() => paper("GOVERNMENT BACKS DOWN; NLC WITHDRAWS ULTIMATUM", (SYS.CAUSES[L.ult.cause] || "The tax rise").replace(/^./, c => c.toUpperCase()) + " is reversed", true, "./art/scenes/labour-strike.webp"), 300); }} style={{ color: "#fff", borderColor: "#fff" }}>↩️ Reverse it</Bt>}
       </div>}
     </div>)}</div>;
@@ -15128,7 +15128,9 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
             <div style={{ marginTop: 14 }}><Bt v="ghost" onClick={() => setVisitOpen(false)} style={{ width: "100%" }}>Not this year</Bt></div>
           </Cd>}
         </OL>
-        {nav === "gov" && !liteToday && !needSetup && LabourDesk()}
+        {/* Every strike on the Desk, in both Today layouts: each union has its own roundtable (owner's player, 28 Nov 2026:
+            "If there is more than one strike and I open one, I will never be able to get to the other") */}
+        {nav === "gov" && !needSetup && LabourDesk()}
         <OL show={!!table}>{table && RoundTable()}</OL>
         {scenChat && <ChatScreen>{scenChatView()}</ChatScreen>}
         <OL show={!!mustGo}>{mustGo && <Cd style={{ maxWidth: 760 }}><div data-testid="must-go">
