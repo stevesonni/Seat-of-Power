@@ -11597,6 +11597,26 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
     const pImg = opt.id === "print" ? "scenes/cbn-printing-press" : opt.id === "force" ? (st.id === "asuu" ? "scenes/empty-lecture-hall" : "scenes/soldiers-substation") : opt.id === "divert" ? "backgrounds/project-site-stalled" : R.end || R.suspend ? U.table : U.bg;
     if (R.paper) setTimeout(() => paper(R.paper[0], R.paper[1], R.paper[2], "./art/" + pImg + ".webp"), 300);
   };
+  /* Opportunities (a player, 28 Nov 2026: "A lot of things come and go… I see the visit the President as a governor and
+     then it's gone"): the once-a-year chances, in one place on both Today layouts, with what is left of the year, and
+     what was missed last year. */
+  const oppList = () => { const T0 = stc.tori || {}, out = [];
+    if (!NAT && opens(2)) out.push({ id: "visit", icon: "✈️", nm: "Visit the President", what: "Ask Abuja for money, a federal project or a favour.", done: stc.visitYear === turn, missed: turn > 2 && (stc.visitYear || 0) < turn - 1, go: () => setVisitOpen(true), btn: "Plan it" });
+    if (!NAT && opens(2) && SYS.neighboursOf(state).length) out.push({ id: "trade", icon: "🤝", nm: "Trade mission to a neighbour", what: "Their crops for your factories, your goods for their markets.", done: interNow().last === turn, go: startVisit, btn: "Plan it" });
+    if (turn >= 2) out.push({ id: "space", icon: "🎙️", nm: "Host a Space on Tori", what: "Go live: three questions, no script.", done: T0.space === turn, go: () => { setStreetOpen(true); setToriTab("home"); }, btn: "Open Tori" });
+    if (NAT && turn >= 2 && !(stc.trade && stc.trade.stance)) out.push({ id: "eac", icon: "📈", nm: "Convene the Economic Advisory Council", what: "Set the country's trade stance for the term.", done: false, go: () => conveneEAC(), btn: "Convene" });
+    return out; };
+  const OppTray = () => { const L = oppList(); if (!L.length) return null; const tall = TALL(), open = L.filter(x => !x.done);
+    return <div data-sop-opps style={{ maxWidth: tall ? 900 : 1320, margin: tall ? "0 0 12px" : "0 auto 16px", background: CL.card, border: "1px solid " + CL.bdr, borderRadius: 16, padding: tall ? "10px 12px" : "14px 18px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}><b style={{ fontSize: tall ? TS(18) : TS(26), color: CL.txt }}>Opportunities this year</b>
+        <span style={{ fontSize: tall ? TS(14) : TS(20), color: open.length ? CL.org : CL.grn, fontWeight: 700 }}>{open.length ? open.length + " open · they close when you end the year" : "All taken this year"}</span></div>
+      {L.map(x => <div key={x.id} data-sop-opp={x.id} style={{ display: "grid", gridTemplateColumns: "auto 1fr auto", gap: 10, alignItems: "center", padding: "8px 0", borderTop: "1px solid " + CL.bdr, marginTop: 6 }}>
+        <span style={{ fontSize: tall ? 24 : 32 }}>{x.icon}</span>
+        <div style={{ minWidth: 0 }}><b style={{ fontSize: tall ? TS(16) : TS(23), color: CL.txt }}>{x.nm}</b>
+          <div style={{ fontSize: tall ? TS(14) : TS(20), color: CL.td }}>{x.done ? "Done this year. Next chance in January." : x.what}{!x.done && x.missed ? " You missed it last year." : ""}</div></div>
+        {x.done ? <span style={{ color: CL.grn, fontWeight: 800, whiteSpace: "nowrap" }}>✓ Done</span> : <Bt onClick={x.go} style={{ whiteSpace: "nowrap" }}>{x.btn}</Bt>}
+      </div>)}
+    </div>; };
   const LabourDesk = () => {
     const L = stc.labour || {}, tall = TALL(), items = [];
     if (L.ult && L.ult.turn === turn) items.push({ id: "ult", head: "⏳ " + L.ult.title, line: "The strike starts when the year ends.", bg: "scenes/nlc-march", obj: "red-union-cap" });
@@ -15108,12 +15128,7 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
           {deskBrief && deskBrief.urgent && !DESK_ELSEWHERE.test(deskBrief.title) && <AdviserDesk key={deskBrief.title} name={saOffice.adviser && saOffice.adviser.name} alert={!!deskBrief.urgent} say={deskBrief.title + (/[.?!]$/.test(deskBrief.title) ? "" : ".")} why={deskBrief.body} action={deskBrief.action ? deskBrief.actionLabel : null} onAction={deskBrief.action} onLater={() => setSaDeferred(d => [...d.filter(x => x.endsWith("|" + turn)), deskBrief.title + "|" + turn])} soundOn={soundOn} onSound={() => { try { setSoundOn(window.SOP_soundOn(!window.SOP_soundOn())); } catch (e) {} }} />}
         </div>}
 
-        {nav === "gov" && !liteToday && !needSetup && !NAT && opens(2) && stc.visitYear !== turn && <div style={{ maxWidth: TALL() ? 900 : 1320, margin: TALL() ? "0 0 12px" : "0 auto 16px", background: CL.card, border: "1px solid " + CL.bdr, borderRadius: 16, padding: TALL() ? "10px 12px" : "14px 18px", display: "grid", gridTemplateColumns: "auto 1fr auto", gap: 12, alignItems: "center" }}>
-          <Ico n="icon-visit-president" s={TALL() ? 52 : 68} />
-          <div style={{ minWidth: 0 }}><b style={{ fontSize: TALL() ? TS(20) : TS(28), color: CL.txt }}>Visit the President</b>
-            <div style={{ fontSize: TALL() ? TS(16) : TS(22), color: CL.td }}>Once a year</div></div>
-          <Bt onClick={() => setVisitOpen(true)} style={{ whiteSpace: "nowrap" }}>✈️ Plan it</Bt>
-        </div>}
+        {nav === "gov" && !needSetup && OppTray()}
         <OL show={visitOpen}>
           {visitOpen && <Cd style={{ maxWidth: 760 }}>
             <h3 style={{ fontFamily: F.d, color: CL.txt, fontSize: TALL() ? TS(28) : TS(44), margin: "0 0 4px" }}>✈️ To Aso Rock</h3>
@@ -17764,7 +17779,7 @@ const ranked = avail.slice().sort((a, b) => rankOf(a) - rankOf(b)); const shown 
                 <p style={{ color: CL.td, fontSize: PFS.s, margin: "0 0 10px" }}>You can sign these too. The courts will strike them down, and it will cost you.</p>
                 <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>{UNCONST.filter(u => !uTried(u)).map(u => <Cd key={u.id} onClick={() => tryU(u)} style={{ padding: 14, borderColor: CL.red + "33" }}><div style={{ fontSize: PFS.s, color: CL.red, fontWeight: 600 }}>{u.nm}</div><div style={{ fontSize: PFS.s, color: CL.td }}>{u.r}</div></Cd>)}</div>
               </>}</div>}
-              <Bt onClick={() => { if (!treSeen && turn > 1 && !pillarOn("stagger")) { present("Your Excellency, before the year closes the Treasury needs you: what we owe, what comes in, and the reforms that raise more.", "neutral", () => goTab("tre"), "Open the Treasury"); return; } setPhase("end_turn"); endTurn(); }} style={{ width: "100%", marginTop: 22 }}>Done: end the year →</Bt>
+              <Bt onClick={() => { if (!treSeen && turn > 1 && !pillarOn("stagger")) { present("Your Excellency, before the year closes the Treasury needs you: what we owe, what comes in, and the reforms that raise more.", "neutral", () => goTab("tre"), "Open the Treasury"); return; } { const left = oppList().filter(x => !x.done); if (left.length && stc.oppCall !== turn) { setStc(p => ({ ...p, oppCall: turn })); present("Before the year closes, Your Excellency: " + left.map(x => x.nm.charAt(0).toLowerCase() + x.nm.slice(1)).join(", ") + (left.length === 1 ? " is" : " are") + " still open. They end with the year.", "neutral", () => { goTab("gov"); setTimeout(() => { try { document.querySelector("[data-sop-opps]").scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {} }, 400); }, "Show me"); return; } } setPhase("end_turn"); endTurn(); }} style={{ width: "100%", marginTop: 22 }}>Done: end the year →</Bt>
             </Cd>}
             {phase === "end_turn" && !curD && (() => {
               // The year's end (Lovable's design, sop-screens.css .lv-ey): the front page, the sealed letter, what happened, Continue.
