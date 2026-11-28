@@ -3327,7 +3327,7 @@ const CareerSheet = ({ onClose }) => {
   </EntranceSheet>;
 };
 
-const TitleScreen = ({ onStart, onHelp, onLoad, onPresident, onSenate, onChairman, onAmbassador, onChallenge, onScenario, onBoard, onPreview, onCabinet, profile, setProfile, campaignNow }) => {
+const TitleScreen = ({ onStart, onHelp, onLoad, onPresident, onSenate, onChairman, onAmbassador, onDeputy, onMinister, onChallenge, onScenario, onBoard, onPreview, onCabinet, profile, setProfile, campaignNow }) => {
   // The website's Google account (public/sop-web.js), if signed in: the game follows the player to any device.
   const [webAcct, setWebAcct] = useState(() => window.SOP_WEB_ACCOUNT || null);
   useEffect(() => { const f = (e) => setWebAcct(e.detail || null); window.addEventListener("sop-account", f); return () => window.removeEventListener("sop-account", f); }, []);
@@ -3446,6 +3446,8 @@ const TitleScreen = ({ onStart, onHelp, onLoad, onPresident, onSenate, onChairma
             ["icon-office-senator", "Senator", "Your power is your vote. Bills, hearings, the constituency fund. " + careerPrice("career_senator", "₦1,000"), "Play", () => { setSheet(null); onSenate && onSenate(); }],
             ["icon-office-president", "President of Nigeria", "Earned: finish a governorship and run. Or, after your first game, fast-track straight to the race" + (VATAR && window.SOP_canBuy && window.SOP_canBuy() && !((window.SOP_ENTS || {}).fast_track_president > 0) ? " (₦2,000)" : "") + ". Then govern from Aso Rock: 36 states, six zones and the world stage.", "Play", () => { setSheet(null); onPresident && onPresident(); }],
             ...(preview && onPreview ? [["icon-office-president", "🦅 Presidency (preview)", "Straight to Eagle Square as President, for trying the presidency. It starts a new game.", "Play", startPreview]] : []),
+            ["trip-deputy-governor", "Deputy Governor", "The man in between at Government House: no powers of your own, an impeachment hanging over you, and the state yours if anything happens to the Governor. Free.", "Play", () => { setSheet(null); onDeputy && onDeputy(); }],
+            ["trip-foreign-minister", "Minister", "Screened by the Senate, then a ministry to run: contracts at the FEC, a budget to defend, and a President who can drop you any day. Free.", "Play", () => { setSheet(null); onMinister && onMinister(); }],
             ["icon-office-ambassador", "Ambassador", "Far from home: Nigerians abroad in trouble, a host that can expel you, and cables from Abuja. " + careerPrice("career_ambassador", "₦1,000"), "Play", () => { setSheet(null); onAmbassador && onAmbassador(); }]].map(([ic, t, d, cta, go]) => <div key={t} style={{ display: "grid", gridTemplateColumns: "52px 1fr auto", gap: 12, alignItems: "center", background: "#fff", border: "1px solid " + UI.line, borderRadius: 18, padding: "12px 14px", opacity: go || !cta ? 1 : .7 }}>
             <span style={{ width: 52, height: 52, borderRadius: 14, background: UI.tints[2], display: "grid", placeItems: "center" }}><Ico n={ic} s={44} /></span>
             <span style={{ minWidth: 0 }}><b style={{ display: "block", fontSize: DS.t.body }}>{t}</b><span style={{ fontSize: DS.t.meta, color: UI.sub, lineHeight: 1.35 }}>{d}</span></span>
@@ -19745,6 +19747,111 @@ const AmbassadorCareer = ({ profile, onExit }) => {
   </Frame>);
 };
 
+/* ── THE DEPUTY GOVERNOR AND THE MINISTER ── (a player, 28 Nov 2026: "i want more positions"). One screen runs both;
+   the rules, people and matters are in game/systems/roles.js. Each choice shows its effects and risk before you pick. */
+const ROLE_LOOK = {
+  deputy: { intro: "government-house", who: (av) => /female|queen|girl|baddie|pink/.test(av || "") ? "deputy-female" : "deputy-male-suit", kick: "Careers · Government House", sub: "You are the Governor's running mate. You have no powers he does not give you, the House can impeach you, and if anything happens to him, the state is yours.", endBg: { successor: "party-convention-hall", renominated: "government-house", dropped: "veranda-night", impeached: "assembly-chamber" }, badge: "badge-chairman" },
+  minister: { intro: "federal-executive-council", who: () => "permanent-secretary", kick: "Careers · the Federal Executive Council", sub: "The President has nominated you a Minister of the Federal Republic. First the Senate must confirm you; then the ministry, the budget and the President's patience.", endBg: { promoted: "villa-office", completed: "abuja-federal-office", sacked: "veranda-night" }, badge: "badge-diplomat" },
+};
+const RoleCareer = ({ role, profile, onExit }) => {
+  const R = SYS.roleOf(role), L = ROLE_LOOK[role], KEY = R.key;
+  const tall = TALL(), fz = tall ? { s: TS(18), m: TS(22), l: TS(30), xl: TS(40) } : { s: TS(27), m: TS(33), l: TS(46), xl: TS(64) };
+  const [g, setG] = useState(null), [loaded, setLoaded] = useState(false), [start, setStart] = useState(null), [book, setBook] = useState(false);
+  useEffect(() => { (async () => { try { const r = await window.storage.get(KEY); if (r && r.value) { const d = JSON.parse(r.value); if (d && !d.over) setG(d); } } catch (e) {} setLoaded(true); })(); }, []);
+  useEffect(() => { if (g) { try { window.storage.set(KEY, JSON.stringify(g)); } catch (e) {} } }, [g]);
+  const up = (f) => setG(p => ({ ...p, ...(typeof f === "function" ? f(p) : f) }));
+  const card = (o) => { try { window.SOP_outcome && window.SOP_outcome(o); } catch (e) {} };
+  const trk = (e, v) => { try { window.SOP_track && window.SOP_track(e, v); } catch (x) {} xpEvent(e, v); };
+  const learn = (k) => { if (k && R.learnNotes[k]) senNote(role + ":" + k); };
+  const rnd = (tag) => SYS.seeded(g ? g.seed : 1, tag, g ? g.n : 0);
+  const fxRows = (fx) => SYS.roleFxText(fx).map(t => ({ l: t.replace(/ [+−].*$/, ""), v: t.replace(/^.*? ([+−])/, "$1"), good: /Corruption/.test(t) ? /−/.test(t) : /\+/.test(t) }));
+
+  const begin = (k, portfolio) => { const S = SYS.roleStart(role, k, { seed: Date.now(), name: profile.first + " " + profile.last, avatar: profile.avatar, portfolio }); setG(S); trk("career_start", role + "_" + k + (portfolio ? "_" + portfolio : "")); };
+  const screen = (o) => { learn("screening"); const res = SYS.roleChoice(o, rnd("screen"));
+    up(p => { const q = SYS.roleApply(role, p, res.fx); return { ...q, step: "half", items: SYS.roleAgenda(role, q.seed, 1, q) }; });
+    card({ icon: "🏛️", img: "./art/backgrounds/senate-chamber.webp", title: "Confirmed", text: "The Senate confirms you by voice vote. You are sworn in at the Villa the next morning as Minister of " + SYS.PORTFOLIOS[g.portfolio].nm + ".", rows: fxRows(res.fx), tone: "good", ok: "To the ministry" }); };
+  const choose = (x, o) => { const res = SYS.roleChoice(o, rnd(x.id)); learn(x.learn); trk(role + "_item", x.id + "_" + o.id);
+    up(p => ({ ...SYS.roleApply(role, p, res.fx), items: p.items.slice(1), seen: [...p.seen, x.id], story: [...(p.story || []), o.l.charAt(0).toLowerCase() + o.l.slice(1)] }));
+    card({ icon: res.bad ? "📰" : "📌", title: o.l, text: res.bad ? res.badT || "It goes wrong." : "Done.", rows: fxRows(res.fx), tone: res.bad ? "bad" : "neutral", ok: "Next" }); };
+  const finish = (ending) => { const score = SYS.roleScore(role, g), grade = SYS.roleGrade(score); trk(role + "_end", ending); trk(role + "_grade", grade);
+    up({ step: "over", over: true, ending, score, grade });
+    try { (async () => { const r0 = await window.storage.get("sop_career"); const Lc = r0 && r0.value ? JSON.parse(r0.value) : []; await window.storage.set("sop_career", JSON.stringify([...Lc, { office: role, grade, ending, at: Date.now(), name: g.name, portfolio: g.portfolio || null }].slice(-200))); })(); } catch (e) {} };
+  const endHalf = () => { const t = SYS.roleThreat(role, g, rnd("threat")); if (t) { learn(role === "deputy" ? "impeach" : "pleasure"); return finish(t.kind); }
+    if (g.n >= R.halves) return finish(SYS.roleEnding(role, g));
+    up(p => { const q = SYS.roleDrift(role, p); return { ...q, n: p.n + 1, items: SYS.roleAgenda(role, p.seed, p.n + 1, q) }; }); };
+
+  const G = g;
+  const Frame = ({ bg, who, children }) => <div style={{ minHeight: "100%", background: CL.bg, padding: tall ? "16px 16px 120px" : "36px 43px" }}><HomeBar onExit={onExit} /><div style={{ maxWidth: 900, margin: "0 auto" }}>{bg && <CareerHero bg={bg} who={who} />}{children}</div></div>;
+  const H = ({ kick, title, sub }) => <div style={{ textAlign: "center", margin: "10px 0 14px" }}>{kick && <div style={{ fontSize: fz.s, letterSpacing: 3, color: CL.gold, fontFamily: F.m, textTransform: "uppercase" }}>{kick}</div>}<h2 style={{ fontFamily: F.d, color: CL.txt, fontSize: fz.xl, margin: "4px 0", fontWeight: 700 }}>{title}</h2>{sub && <div style={{ fontSize: fz.s, color: CL.td, lineHeight: 1.4 }}>{sub}</div>}</div>;
+  const Opt = ({ ic, l, d, chips, warn, onClick, off }) => <button className="sp-opt" data-sop-role-opt onClick={off ? undefined : onClick} disabled={!!off} style={{ textAlign: "left", display: "grid", gridTemplateColumns: "auto 1fr", gap: 12, alignItems: "center", width: "100%", padding: tall ? "12px 14px" : "16px 20px", borderRadius: 16, border: "1.5px solid " + (warn ? "#efc2bc" : CL.bdr), background: "#fff", cursor: off ? "not-allowed" : "pointer", opacity: off ? .5 : 1, fontFamily: F.b, color: CL.txt }}>
+    <span style={{ fontSize: fz.l }}>{ic}</span><span><b style={{ display: "block", fontSize: fz.m }}>{l}</b>{d && <span style={{ fontSize: fz.s, color: CL.tm }}>{d}</span>}
+      {(chips || []).length > 0 && <span style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>{chips.map((c, j) => <span key={j} className="ds-chip" style={{ color: c.bad ? CL.red : c.good ? CL.grn : CL.tm, background: (c.bad ? CL.red : c.good ? CL.grn : CL.tm) + "12" }}>{c.t}</span>)}</span>}</span>
+  </button>;
+  const chipsOf = (o) => SYS.roleFxText(o.fx).map(t => ({ t, good: /Corruption/.test(t) ? /−/.test(t) : /\+/.test(t), bad: /Corruption \+/.test(t) || (!/Corruption/.test(t) && /−/.test(t)) })).concat(o.risk ? [{ t: "⚠️ " + SYS.riskText(o.risk), bad: true }] : []);
+  const Meter = ({ m }) => { const v = m.val != null ? m.val : G[m.k]; return <div style={{ background: "#fff", border: "1px solid " + CL.bdr, borderRadius: 12, padding: tall ? "6px 8px" : "8px 12px", minWidth: 0 }}>
+    <div style={{ fontSize: tall ? TS(15) : TS(22), color: CL.td, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.ic} {m.l}</div><b style={{ fontSize: fz.m, color: m.low && v < m.low ? CL.red : CL.txt }}>{m.money ? "₦" + v + "B" : v + (m.pct ? "%" : "")}</b></div>; };
+  const notesHave = () => senNotes().filter(k => k.startsWith(role + ":")).length, notesAll = Object.keys(R.learnNotes).length;
+  const header = G && <div data-sop-role-meters style={{ display: "grid", gridTemplateColumns: tall ? "repeat(3, 1fr)" : "repeat(6, 1fr)", gap: 6, margin: "6px 0 12px" }}>
+    {R.meters.map(m => <Meter key={m.k} m={m} />)}<Meter m={{ k: "cor", ic: "💀", l: "Corruption", val: Math.round((G.cor || 0) * 100) + "%" }} />
+    <button onClick={() => setBook(true)} style={{ border: "1px solid #c9dcf0", background: "#eef4fb", borderRadius: 12, color: "#1d3a5c", fontWeight: 800, fontSize: fz.s, fontFamily: F.b, cursor: "pointer" }}>📘 {notesHave()}/{notesAll}</button></div>;
+  const notebook = book && <EntranceSheet title={"📘 The " + R.nm.toLowerCase() + "'s notebook"} onClose={() => setBook(false)}>
+    <div style={{ fontSize: DS.t.label, color: UI.sub, marginBottom: 10 }}>How the office really works. You have found {notesHave()} of {notesAll}.</div>
+    {Object.entries(R.learnNotes).map(([k, t]) => { const have = senNotes().includes(role + ":" + k); return <div key={k} style={{ padding: "10px 0", borderBottom: "1px solid " + UI.line, fontSize: DS.t.meta, color: have ? UI.ink : UI.dim, lineHeight: 1.45 }}>{have ? t : "🔒 Found by playing."}</div>; })}
+  </EntranceSheet>;
+  const wrap = (el) => <>{el}{notebook}</>;
+  const who = L.who(profile && profile.avatar);
+
+  if (!loaded) return <Frame><H title="Loading…" /></Frame>;
+  if (!G) {
+    if (!profile) return <Frame bg={L.intro}><H kick="Careers" title={R.nm} sub="Create your politician first: your name and face." /><Cd><Bt onClick={onExit} style={{ width: "100%" }}>Back</Bt></Cd></Frame>;
+    const starts = Object.entries(R.starts);
+    return <Frame bg={L.intro} who={role === "deputy" ? who : null}>
+      <H kick={L.kick} title={R.nm} sub={L.sub} />
+      <div style={{ fontSize: fz.s, color: CL.td, textAlign: "center", margin: "6px 0" }}>1 · Who are you?</div>
+      <div style={{ display: "grid", gap: 8 }}>{starts.map(([k, b]) => <Opt key={k} ic={k === "technocrat" ? "🎓" : k === "politician" || k === "godson" ? "🎩" : k === "balance" ? "⚖️" : "🤝"} l={b.nm} d={b.d} onClick={() => role === "minister" ? setStart(k) : begin(k)} />)}</div>
+      {role === "minister" && start && <><div style={{ fontSize: fz.s, color: CL.td, textAlign: "center", margin: "14px 0 6px" }}>2 · Which ministry?</div>
+        <div style={{ display: "grid", gap: 8 }}>{Object.entries(SYS.PORTFOLIOS).map(([k, P]) => <Opt key={k} ic={k === "works" ? "🛣️" : k === "health" ? "🏥" : k === "power" ? "⚡" : "🏫"} l={"Minister of " + P.nm} d={P.d} onClick={() => begin(start, k)} />)}</div></>}
+      <div style={{ textAlign: "center", marginTop: 10 }}><Bt v="ghost" onClick={onExit}>Back</Bt></div>
+    </Frame>;
+  }
+  const kicker = "Year " + Math.ceil(G.n / 2) + " of " + R.halves / 2 + (role === "minister" ? " · Minister of " + SYS.PORTFOLIOS[G.portfolio].nm : " · Deputy Governor");
+  if (G.step === "screening") return wrap(<Frame bg="senate-chamber" who="senate-president">
+    <H kick="Section 147 · the Senate" title="Your screening" sub={"The Senate must confirm you before you can be sworn in as Minister of " + SYS.PORTFOLIOS[G.portfolio].nm + ". The Senate President calls your name."} />
+    {header}
+    <div style={{ display: "grid", gap: 8 }}>{SYS.SCREEN_ASK.map(o => { const off = o.ok && !o.ok(G); return <Opt key={o.id} ic="🎙️" l={o.l} d={off ? o.why : null} off={off} chips={chipsOf(o)} onClick={() => screen(o)} />; })}</div>
+  </Frame>);
+  if (G.step === "half") {
+    const it = G.items[0];
+    if (!it) return wrap(<Frame bg={role === "deputy" ? "government-house" : "abuja-federal-office"}>
+      <H kick={kicker} title={G.n >= R.halves ? "Your term is ending" : "Half a year done"} sub={G.n >= R.halves ? "The verdict is coming." : "Time wears on everyone: " + SYS.roleFxText(R.drift).join(", ") + "."} />
+      {header}<Bt onClick={endHalf} style={{ width: "100%" }}>{G.n >= R.halves ? "Hear the verdict →" : "Next half-year →"}</Bt>
+    </Frame>);
+    const x = SYS.roleItem(role, it.id, G);
+    return wrap(<Frame bg={x.bg} who={x.who}>
+      <H kick={kicker} title={x.t} sub={x.d} />{header}
+      <div style={{ textAlign: "center", fontSize: fz.s, color: CL.td, marginBottom: 8 }}>{G.items.length} matter{G.items.length === 1 ? "" : "s"} on your desk this half-year</div>
+      <div style={{ display: "grid", gap: 8 }}>{x.opts.map(o => <Opt key={o.id} ic="•" l={o.l} warn={!!o.risk || (o.fx && o.fx.cor > 0)} chips={chipsOf(o)} onClick={() => choose(x, o)} />)}</div>
+    </Frame>);
+  }
+  const score = G.score != null ? G.score : SYS.roleScore(role, G), grade = G.grade || SYS.roleGrade(score), endT = R.endT[G.ending] || ["The end", ""];
+  const good = ["successor", "renominated", "promoted", "completed"].includes(G.ending);
+  const restart = () => { try { window.storage.set(KEY, ""); } catch (e) {} setG(null); setStart(null); };
+  return wrap(<Frame bg={L.endBg[G.ending] || L.intro}>
+    {good && <Sfx k="cheer" />}
+    <H kick={R.nm} title={endT[0]} sub={endT[1]} />
+    <Cd style={{ textAlign: "center" }}>
+      <div style={{ fontSize: TS(tall ? 110 : 150), lineHeight: 1, fontWeight: 900, fontFamily: F.d, color: grade === "A" || grade === "B" ? CL.grn : grade === "F" ? CL.red : CL.gold }}>{grade}</div>
+      <div style={{ fontSize: fz.s, color: CL.td }}>Score {score} · {R.meters.filter(m => !m.money).map(m => m.l + " " + G[m.k] + (m.pct ? "%" : "")).join(" · ")} · corruption {Math.round(G.cor * 100)}%</div>
+      {(G.story || []).length > 0 && <div style={{ fontSize: fz.s, color: CL.tm, lineHeight: 1.55, marginTop: 8, textAlign: "left" }}><b style={{ color: CL.txt }}>Your term:</b> you chose to {G.story.slice(-5).join("; ")}.</div>}
+    </Cd>
+    <Cd style={{ marginTop: 10 }}><div style={{ fontSize: fz.s, color: "#1d3a5c" }}>📘 The notebook: {notesHave()} of {notesAll} notes found.</div><Bt v="secondary" onClick={() => setBook(true)} style={{ marginTop: 8 }}>Open the notebook</Bt></Cd>
+    <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
+      <Bt v="secondary" onClick={restart}>Play the {R.nm} again</Bt>
+      <Bt v="ghost" onClick={() => { restart(); onExit(); }}>Back to the title</Bt>
+    </div>
+  </Frame>);
+};
+
 const EndScr = ({ type, state, onRestart, onPresident, onSenate }) => {
   const ms = { retire: { i: "🏡", t: "Elder Statesman", d: "You served " + (state || "").replace("_", " ") + " with dignity. History will remember your tenure." }, senate_w: { i: "🏛️", t: "Distinguished Senator", d: "From Government House to the National Assembly. Your experience serves the nation." }, senate_l: { i: "📖", t: "Defeated", d: "The Senate eluded you. But your governance record in " + (state || "").replace("_", " ") + " endures." }, pres_w: { i: "🇳🇬", t: "Mr. President", d: "From " + (state || "").replace("_", " ") + " to Aso Rock!" }, pres_l: { i: "📖", t: "Chapter Closes", d: "The presidency eluded you." }, fctm: { i: "📜", t: "Honourable Minister of the FCT", d: "Aso Rock has called. You now oversee Abuja — the seat of national power. Roads, planning, satellite towns, the Presidential Villa itself. A rare honour reserved only for governors of proven integrity and results. Your work in " + (state || "").replace("_", " ") + " earned you this portfolio." } };
   const m = ms[type] || ms.retire;
@@ -20399,7 +20506,7 @@ function App() {
       `}</style>
       <HowToPlay show={showHelp} onClose={() => setShowHelp(false)} />
       {pro && scr === "title" && <Prologue onDone={(how) => { setPro(false); if (how === "done") setCampaignNow(Date.now()); }} />}
-      {scr === "title" && <TitleScreen campaignNow={campaignNow} onPreview={presidencyPreview} onSenate={() => { setFinalStats(null); setScr("senate"); }} onChairman={() => setScr("chairman")} onAmbassador={() => setScr("ambassador")} onChallenge={beginChallenge} onScenario={beginScenario} onBoard={openBoard} onCabinet={() => setScr("cab")} onPresident={() => { setFinalStats(null); setScr("pres"); }} profile={profile} setProfile={setProfile} onStart={(p) => { seedRandom(null); try { window.dispatchEvent(new CustomEvent('sop-new-game')); } catch (e) {} setStartProfile(p || null); setStartMode(null); setScr("setup"); }} onHelp={() => setShowHelp(true)} onLoad={loadGame} />}
+      {scr === "title" && <TitleScreen campaignNow={campaignNow} onPreview={presidencyPreview} onSenate={() => { setFinalStats(null); setScr("senate"); }} onChairman={() => setScr("chairman")} onAmbassador={() => setScr("ambassador")} onDeputy={() => setScr("deputy")} onMinister={() => setScr("minister")} onChallenge={beginChallenge} onScenario={beginScenario} onBoard={openBoard} onCabinet={() => setScr("cab")} onPresident={() => { setFinalStats(null); setScr("pres"); }} profile={profile} setProfile={setProfile} onStart={(p) => { seedRandom(null); try { window.dispatchEvent(new CustomEvent('sop-new-game')); } catch (e) {} setStartProfile(p || null); setStartMode(null); setScr("setup"); }} onHelp={() => setShowHelp(true)} onLoad={loadGame} />}
       {scr === "setup" && <button onClick={async () => { if (await window.SOP_confirm("Leave the campaign?\n\nIt is not saved until you take office: next time you start the campaign again.", "Go to the home screen", "Keep campaigning")) rst(); }} aria-label="Home screen" style={{ position: "fixed", top: "calc(env(safe-area-inset-top, 0px) + 8px)", right: 10, zIndex: 70, background: "rgba(255,255,255,.92)", border: "1px solid " + CL.bdr, borderRadius: 999, padding: "6px 12px", fontFamily: F.b, fontWeight: 800, fontSize: TALL() ? TS(18) : TS(24), color: CL.txt, cursor: "pointer", boxShadow: "0 2px 8px rgba(0,0,0,.08)" }}>🏠 Home</button>}
       {scr === "setup" && pillarOn("start") && !startMode && startProfile ? <ExpressStart profile={startProfile} level={level} onExit={() => setScr("title")} onDone={s => { setSetup({ ...s, level }); setLoadedSave(null); setScr("gov"); }} />
         : scr === "setup" && <SetupScreen profile={startProfile} mode={startMode} level={level} setLevel={setLevel} onDone={s => { setSetup({ ...s, level, mode: startMode || undefined }); setLoadedSave(null); setScr("gov"); }} />}
@@ -20422,6 +20529,8 @@ function App() {
       {scr === "cab" && <MinisterApp onExit={rst} />}
       {scr === "pres" && <AsoRock profile={profile} setup={setup ? { ...setup, level } : { level }} stats={finalStats} onExit={rst} onTakeOffice={su => { setSetup(su); setLoadedSave(null); setScr("gov"); }} />}
       {scr === "ambassador" && <AmbassadorCareer profile={profile} onExit={rst} />}
+      {scr === "deputy" && <RoleCareer key="deputy" role="deputy" profile={profile} onExit={rst} />}
+      {scr === "minister" && <RoleCareer key="minister" role="minister" profile={profile} onExit={rst} />}
       {scr === "chairman" && <ChairmanCareer profile={profile} onExit={rst} onGovernor={() => { seedRandom(null); try { window.dispatchEvent(new CustomEvent('sop-new-game')); } catch (e) {} setStartProfile(profile || null); setStartMode(null); setScr("setup"); }} />}
       {scr === "senate" && <SenateCareer stats={finalStats} profile={profile} onExit={rst} onPresident={(rec) => { setFinalStats(f => ({ ...(f || {}), rec })); setScr("pres"); }} />}
       {scr === "end_ret" && <EndScr type="retire" state={setup?.state} onRestart={rst} />}

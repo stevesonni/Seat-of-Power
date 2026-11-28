@@ -26,7 +26,18 @@
 - **More politicking** (Chisom):
   - **Visit your godfather**, once a year: ask his blessing (+1 political capital, party +4, he will want a favour), bring an envelope (₦0.5B), give him two appointments, or tell him the sharing is over (approval +3; about 1 in 3, he turns against you).
   - **Senators serve more terms**: a re-elected senator can go on to term 2, 3 and so on, gaining standing in Abuja while the district tires of the same face. Test: `tests/e2e/senate.mjs`.
-- **Not built this round:** new offices (Deputy Governor, Minister, Speaker) are each a full career. Conflict and violence events already exist widely (convoys, ambushes, thugs, plots).
+- **Two new careers** (Chisom: "more positions"), both free, in Careers (`game/systems/roles.js`, `RoleCareer`):
+  - **Deputy Governor:**
+    - Three starts: the Governor's loyalist, the zoning pick, or the godfather's man.
+    - Eight half-years of matters: the Governor abroad without a Section 190 letter, the godfather's plot, a starved office budget, flood relief money, town halls, clashes in your LGA, and an impeachment notice once the Governor turns on you (Section 188).
+    - Verdicts: the party's candidate, on the ticket again, dropped, or impeached.
+  - **Minister:**
+    - Three starts (technocrat, party man, the President's friend) and four ministries (Works, Health, Power, Education), each with its own crisis.
+    - Senate screening first (Section 147); then FEC contracts, budget defence, the Permanent Secretary, strikes, envelopes, reshuffle rumours and oversight summons.
+    - Verdicts: promoted, term complete, or sacked.
+  - Every choice shows its effects and its risk before it is made. Each career has its own notebook of how the office really works.
+  - Tests: `tests/roles.test.mjs`, `tests/e2e/roles.mjs`.
+- **Not built:** a Speaker career. Conflict and violence events already exist widely (convoys, ambushes, thugs, plots).
 
 ## The adviser's "Unblock…" works (27 Nov)
 
