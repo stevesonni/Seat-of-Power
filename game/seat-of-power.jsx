@@ -11020,10 +11020,10 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
     // Who replaces them: a loyalist from your home zone, or someone from the same zone.
     const oldZ = minZone(m), shortZ = balanceIssue(), fairZ = shortZ != null ? shortZ : oldZ;
     const loyalist = !quiet && fairZ !== homeZone && await window.SOP_confirm("Who replaces Hon. " + m.minister + "?\n\nA loyalist from your home zone (" + zoneName(homeZone) + "): loyal to you, but " + zoneName(fairZ) + " may cry marginalisation.\n\nOr someone from " + zoneName(fairZ) + ": " + (shortZ != null ? "restores the zonal balance." : "keeps the zones balanced."), "Appoint the loyalist", "Keep the balance");
-    const replacement = gN(r, sd.zone, setup?.state);
+    const repl = NAT ? natMinister(r, loyalist ? homeZone : fairZ) : { nm: gN(r, sd.zone, setup?.state), st: null }, replacement = repl.nm;
     const nt = traits(replacement);
     if (m.sinkhole) { setGodfatherRel(r2 => Math.max(0, r2 - 20)); setS(p => ({ ...p, pStab: cl100(p.pStab - 5) })); addL("🎩 You sacked " + cast.godfather.name + "'s nephew. He calls it a declaration of war (party −5).", "political"); }
-    setMinistries(ms => ms.map(x => x.id === id ? { ...x, minister: replacement, perf: Math.min(45, nt.comp), cor: Math.max(10, Math.round(100 - nt.hon) - 10), loyalty: loyalist ? 80 : 55, zone: loyalist ? homeZone : fairZ, hired: turn, record: [], flag: null, godfatherMandate: null, sinkhole: false } : x));
+    setMinistries(ms => ms.map(x => x.id === id ? { ...x, minister: replacement, st: repl.st || x.st || null, perf: Math.min(45, nt.comp), cor: Math.max(10, Math.round(100 - nt.hon) - 10), loyalty: loyalist ? 80 : 55, zone: loyalist ? homeZone : fairZ, hired: turn, record: [], flag: null, godfatherMandate: null, sinkhole: false } : x));
     const firedZone = oldZ; // the sacked commissioner's own zone
     if (c.justified && m.flag && m.flag.kind === "graft") setS(p => ({ ...p, app: cl100(p.app + 3), cor: cl(p.cor - .03) }));
     else if (c.justified && m.flag && m.flag.kind === "disloyal") setS(p => ({ ...p, pStab: cl100(p.pStab + 2), zoneMood: { ...(p.zoneMood || {}), [firedZone]: ((p.zoneMood || {})[firedZone] || 0) - 2 } }));
@@ -11040,9 +11040,19 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
   const [newMin, setNewMin] = useState(null);
   const [meetMin, setMeetMin] = useState(null); // ministry id you are meeting
   // Who can be put forward. Defence goes only to former military officers or security technocrats.
+  // A President's minister from a given zone: a state in that zone, and a name from that state (Section 147(3)).
+  const natMinister = (r, z) => { const zid = NATION_ZONE_IDS[z] || "NC", pool = Object.keys(STATES).filter(k => k !== "FCT" && STATES[k].zone === zid), st = pool[Math.floor(r() * pool.length)]; return { nm: gN(r, zid, st), st }; };
   const candidates = (seed, mid) => {
     const r = rng(seed), kinds = NAT && mid === "sec" ? [["A retired major-general who commanded a division in the North-East", 0, 2], ["A retired Air Vice-Marshal, once Chief of Air Operations", 0, 6], ["A technocrat: a defence and security analyst", 0, -6]]
       : [["A technocrat from the private sector", 0, -8], ["A party loyalist who ran your ward campaign", 0, 18], ["A former permanent secretary", 0, 4]];
+    /* The President's nominees come from across the federation (a player, 28 Nov 2026: "I'm the President. I need
+       ministers and only northern ministers are available?"). Section 147(3): a minister from every state; Section
+       14(3): no section may dominate. Three zones, the ones with the fewest ministers first, and a state in each with no
+       minister yet if there is one; each name belongs to that state. A Governor's nominees stay the state's own. */
+    if (NAT) { const c = cabZones(), have = new Set((ministries || []).map(m => m.st).filter(Boolean));
+      const zs = ZIX.slice().sort((a, b) => c[a] - c[b] || r() - .5).slice(0, kinds.length);
+      return kinds.map(([bg, , loy], i) => { const z = zs[i], zid = NATION_ZONE_IDS[z], pool = Object.keys(STATES).filter(k => k !== "FCT" && STATES[k].zone === zid), fresh = pool.filter(k => !have.has(k)), list = fresh.length ? fresh : pool;
+        const st = list[Math.floor(r() * list.length)], nm = gN(r, zid, st), t = traits(nm); return { nm, bg, zone: z, st, comp: t.comp, hon: t.hon, loyalty: 55 + loy }; }); }
     return kinds.map(([bg, , loy], i) => { const z = i === 0 ? homeZone : (homeZone + i) % ZN.length; const nm = gN(r, sd.zone, setup?.state); const t = traits(nm); return { nm, bg, zone: z, comp: t.comp, hon: t.hon, loyalty: 55 + loy }; });
   };
   const openNewMinistry = (cat) => setNewMin({ cat, picks: candidates(Date.now() % 99991, cat.id), choice: 0 });
@@ -11063,7 +11073,7 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
       return { icon: "🏛️", title: "The House said no", text: "Only " + hs.loyal + " of " + hs.seats + " members back you, and they won't fund a new " + c.name + " ministry this year. Win them over and try again.", tone: "bad" };
     }
     const t = traits(who.nm);
-    const m = { id: c.id, name: c.name, icon: c.icon, key: c.key, unlock: c.unlock, budget: 0, staff: c.staff, perf: Math.round(40 + (t.comp - 50) * .4), cor: Math.max(8, Math.round((100 - t.hon) * .5)), minister: who.nm, permSec: gN(rng(Date.now() % 7777), sd.zone, setup?.state), loyalty: who.loyalty, zone: who.zone, hired: turn, record: [] };
+    const m = { id: c.id, name: c.name, icon: c.icon, key: c.key, unlock: c.unlock, st: who.st || null, budget: 0, staff: c.staff, perf: Math.round(40 + (t.comp - 50) * .4), cor: Math.max(8, Math.round((100 - t.hon) * .5)), minister: who.nm, permSec: gN(rng(Date.now() % 7777), sd.zone, setup?.state), loyalty: who.loyalty, zone: who.zone, hired: turn, record: [] };
     if (!spendB(c.cost, "Setting up the Ministry of " + c.name)) return;
     setMinistries(ms => [...(ms || []), m]); track("ministry_created", c.name);
     resumeProject(c.id);
@@ -17406,7 +17416,7 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
                 {newMin.picks.map((w, i) => <button key={w.nm} onClick={() => setNewMin({ ...newMin, choice: i })} style={{ textAlign: "left", display: "grid", gridTemplateColumns: "auto 1fr", gap: 12, alignItems: "center", padding: TALL() ? "10px 12px" : "14px 18px", borderRadius: 14, border: "2px solid " + (newMin.choice === i ? CL.grn : CL.bdr), background: newMin.choice === i ? CL.grn + "0f" : CL.card, cursor: "pointer", fontFamily: F.b, color: CL.txt }}>
                   <img src={commissionerArt(w.nm)} alt="" style={{ width: 56, height: 66, objectFit: "cover", objectPosition: "top", borderRadius: 10 }} />
                   <span><b style={{ display: "block", fontSize: fz.m }}>Hon. {w.nm}</b>
-                    <span style={{ display: "block", fontSize: fz.s, color: CL.tm }}>{w.bg} · {zoneName(w.zone)}</span>
+                    <span style={{ display: "block", fontSize: fz.s, color: CL.tm }}>{w.bg} · {w.st ? "from " + stateLabel(w.st) + " State, " : ""}{zoneName(w.zone)}</span>
                     <span style={{ display: "block", fontSize: fz.s, color: CL.txt, fontWeight: 700 }}>Ability: {band(w.comp + (hashStr(w.nm + "a") % 25) - 12)} · Integrity: {band(w.hon + (hashStr(w.nm + "h") % 25) - 12)} · Loyal to you: {band(w.loyalty)}</span></span>
                 </button>)}
               </div>
@@ -18059,7 +18069,7 @@ const ranked = avail.slice().sort((a, b) => rankOf(a) - rankOf(b)); const shown 
               <b>Zonal balance:</b> {cz.map((n, i) => zoneName(i) + " " + n).join(" · ")}. {bi != null ? zoneName(bi) + " feels marginalised and costs you support every year. Replace a commissioner with someone from " + zoneName(bi) + " to fix it." : "Every zone has a fair share of the cabinet."}
             </div>; })()}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(312px,1fr))", gap: 22 }}>{ministries.map(m => {
-              const gen = () => { const r = rng(Date.now() + m.id.length); return gN(r, sd.zone, setup?.state); };
+              const gen = () => { const r = rng(Date.now() + m.id.length); return NAT ? natMinister(r, minZone(m)).nm : gN(r, sd.zone, setup?.state); };
               return <Cd key={m.id} style={{ borderLeft: "3px solid " + (m.cor > 55 ? CL.red : m.perf > 60 ? CL.grn : CL.org) }}>
                 <div style={{ fontSize: TS(29), color: CL.td, fontFamily: F.m }}>{m.icon} {m.name.toUpperCase()}</div>
                 <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 7 }}>

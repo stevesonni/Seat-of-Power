@@ -3,7 +3,18 @@
 
 
 
-## Two players' feedback, answered (28 Nov, latest)
+## A President's ministers come from all of Nigeria (29 Nov, latest)
+
+- **What a player said:** "I'm the President. I need ministers and only northern ministers are available?"
+- **Why:** the three nominees for a new ministry took the President's home zone and the next two in the list. The list runs North-West, North-East, North-Central, then the South, so a North-West President always got three northern nominees. Their names also came from the President's home state.
+- **Fixed:**
+  - A President's nominees come from three different zones, those with the fewest ministers first, each from a state with no minister yet where there is one (Section 147(3): a minister from every state; Section 14(3), federal character).
+  - Each name belongs to that state, and the card says where the nominee is from ("from Enugu State, South-East").
+  - The same goes for replacing a sacked minister and for a new name.
+  - A Governor's nominees stay the state's own.
+- **Test:** `tests/e2e/fed-nominees.mjs`.
+
+## Two players' feedback, answered (28 Nov)
 
 - **Strikes** (Gozie: "If there is more than one strike and I open one, I will never be able to get to the other"):
   - The strike cards showed only on the full Today screen, so half of players (the simple Today of the A/B test) never saw them.
