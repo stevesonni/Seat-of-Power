@@ -7622,7 +7622,7 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
         body: ((recall ? recall + " " : "") + iss.d(ctx)).match(/(?:\d\.\d|[^.!?])+(?:[.!?]+|$)/g).map(x => x.trim()).filter(Boolean) },
       stakes: NAT && ctx.stance ? tradeFigures(ctx.T) + "." : !NAT ? "Taxes and fees " + naira(ctx.igr) + " a year · in the treasury " + naira(ctx.cash) + (ctx.debt ? " · debt " + naira(ctx.debt) : "") + "." : undefined,
       options: iss.opts.map(o => { const fx = o.fx || {};
-        return { label: o.l, note: o.act ? "It sits now." : undefined, chips: fxChips({ app: fx.app, pStab: fx.pStab, cor: fx.cor, sec: fx.sec, igr: fx.igr > 0 ? fx.igr : 0, debt: fx.cost || 0 })
+        return { label: o.l, note: o.act ? "It sits now." : o.court ? "The NLC can take you to the National Industrial Court, and the court can order the full wage with arrears." : undefined, chips: (o.court ? [{ text: "⚖️ Risk: the Industrial Court", color: CL.red }] : []).concat(fxChips({ app: fx.app, pStab: fx.pStab, cor: fx.cor, sec: fx.sec, igr: fx.igr > 0 ? fx.igr : 0, debt: fx.cost || 0 }))
           .concat(fx.igr < 0 ? [{ text: "Revenue −" + naira(-fx.igr) + "/yr", color: CL.red }] : [], fx.gain ? [{ text: "+" + naira(fx.gain) + " now", color: CL.grn }] : [], fx.borrow ? [{ text: "Borrow " + naira(fx.borrow), color: CL.org }] : [], fx.debtCut ? [{ text: "Debt −" + naira(fx.debtCut), color: CL.grn }] : [], trChips(o.tr)),
           run: () => {
             if (fx.cost && !spendB(fx.cost, iss.t(ctx))) return { icon: "🏦", title: "The bank cannot cover it", text: "There is not enough money for this. Choose another way.", tone: "bad" };

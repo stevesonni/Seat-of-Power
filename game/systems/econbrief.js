@@ -12,6 +12,7 @@
      tr: trade figures (President): { reserves, food, factories, exports, smuggling, premium }
      act: "convene" opens the Economic Council at once.
      later: { text, fx, tr } arrives at next year's turn.
+     court: true marks a choice the unions can take to the National Industrial Court (shown before you choose).
      past: "you …" for next year's recall. */
 
 const O = (id, l, fx = {}, extra = {}) => ({ id, l, fx, ...extra });
@@ -57,8 +58,10 @@ const NAT = [
     t: () => "The NLC wants a new minimum wage",
     d: () => "₦70,000 a month, or a general strike in thirty days. Half the governors say their states cannot pay it.",
     opts: [O("full", "Raise it to ₦70,000", { app: 5, igr: -1 }, { tr: { food: 3 }, later: { text: "Half the states could not pay the new wage; their workers walked out.", fx: { app: -2 } }, past: "raised the minimum wage to ₦70,000" }),
-      O("review", "A smaller rise, with a review in two years", { app: 1, igr: -.4 }, { past: "gave a smaller wage rise" }),
-      O("refuse", "Refuse: the economy cannot carry it", { app: -5, pStab: -2 }, { later: { text: "The NLC staged a two-day general strike.", fx: { app: -2 } }, past: "refused the minimum wage rise" })] },
+      // Anything short of the full rise goes to the National Industrial Court (owner, 2 Dec 2026). Section 254C gives the
+      // court exclusive jurisdiction over labour disputes, the minimum wage among them; its judgment binds the government.
+      O("review", "A smaller rise, with a review in two years", { app: 1, igr: -.4 }, { court: true, later: { text: "The NLC took the government to the National Industrial Court, and won: the court ordered the full ₦70,000, with arrears from the day it was due.", fx: { app: -2, igr: -.6, cost: 1 } }, past: "gave a smaller wage rise, and was ordered by the National Industrial Court to pay it in full" }),
+      O("refuse", "Refuse: the economy cannot carry it", { app: -5, pStab: -2 }, { court: true, later: { text: "The NLC staged a two-day general strike, then won at the National Industrial Court: the government must pay ₦70,000, with arrears.", fx: { app: -4, pStab: -2, igr: -1, cost: 2 } }, past: "refused the minimum wage rise, and lost at the National Industrial Court" })] },
   { id: "vat", pri: (c) => c.cash < 3 || c.debt > 40 ? 70 : 30, when: () => true,
     t: () => "Revenue is short of the budget",
     d: (c) => "Debt stands at " + nB(c.debt) + " and the Finance Minister wants new money without new loans.",
@@ -110,8 +113,8 @@ const GOV = [
     t: () => "Workers want the new minimum wage",
     d: (c) => "The state NLC wants it from this month. " + (c.arrears ? "Salaries are already " + c.arrears + " months behind." : "Salaries are paid up to date."),
     opts: [O("full", "Pay it in full", { app: 4, igr: -.8 }, { past: "paid the new minimum wage in full" }),
-      O("low", "Pay it to the lowest grades only", { app: 1, igr: -.3 }, { past: "paid the new wage to the lowest grades" }),
-      O("no", "Say the state cannot afford it", { app: -4 }, { later: { text: "The state NLC called a three-day strike.", fx: { app: -2 } }, past: "refused the new minimum wage" })] },
+      O("low", "Pay it to the lowest grades only", { app: 1, igr: -.3 }, { court: true, later: { text: "The NLC took the state to the National Industrial Court, and won: every grade must get the minimum wage, with arrears.", fx: { app: -2, igr: -.5, cost: .6 } }, past: "paid the new wage to the lowest grades, and was ordered by the National Industrial Court to pay every grade" }),
+      O("no", "Say the state cannot afford it", { app: -4 }, { court: true, later: { text: "The state NLC called a three-day strike, then won at the National Industrial Court: the state must pay the minimum wage in full, with arrears.", fx: { app: -4, igr: -.8, cost: 1.2 } }, past: "refused the new minimum wage, and lost at the National Industrial Court" })] },
   { id: "food", pri: () => 45, when: () => true,
     t: () => "Food prices in the markets",
     d: () => "Garri, beans and tomatoes cost twice what they did two years ago. The Commissioner for Agriculture has a plan; so does the Commissioner for Commerce.",

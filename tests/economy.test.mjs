@@ -81,3 +81,14 @@ test("political capital: earned up to 2 a year, one unused point carries over; s
   assert.equal(SYS.spendAgenda(full, 1, "medium", { kind: "project", label: "Road" }).ok, false);
   assert.equal(SYS.spendAgenda(full, 1, "medium", { kind: "small", label: "Potholes" }).ok, true, "small works never run out");
 });
+test("minimum wage: anything short of the full wage goes to the National Industrial Court", () => {
+  for (const nat of [true, false]) {
+    const W = SYS.econIssue("wage", nat), full = W.opts.find(o => o.id === "full");
+    assert.ok(!full.court, "paying in full is safe");
+    for (const o of W.opts.filter(x => x.id !== "full")) {
+      assert.ok(o.court, (nat ? "President" : "Governor") + ": " + o.id + " is marked");
+      assert.match(o.later.text, /National Industrial Court/);
+      assert.ok(o.later.fx.cost > 0 && o.later.fx.igr < 0 && o.later.fx.app < 0, "the judgment costs arrears, the wage and approval");
+    }
+  }
+});

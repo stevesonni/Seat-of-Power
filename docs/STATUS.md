@@ -3,7 +3,19 @@
 
 
 
-## A President's ministers come from all of Nigeria (29 Nov, latest)
+## The minimum wage goes to the National Industrial Court (2 Dec, latest)
+
+- **Owner:** "for both president and governor, anything short of raising it to 70,000, or for governor paying in full, invites a judgment from the National Industrial Court."
+- **Built** (`econbrief.js`, the "wage" letter):
+  - Every option short of the full wage is marked before you choose: "⚖️ Risk: the Industrial Court", and a note that the court can order the full wage with arrears.
+  - The next year, the NLC wins at the National Industrial Court (Section 254C: exclusive jurisdiction over labour disputes, the minimum wage among them). You pay the wage from then on and the arrears at once, and lose approval:
+    - Governor, lowest grades only: ₦0.6B arrears, ₦0.5B a year more, approval −2.
+    - Governor, refused: a three-day strike, then ₦1.2B arrears, ₦0.8B a year, approval −4.
+    - President, smaller rise: ₦1B arrears, ₦0.6B a year, approval −2.
+    - President, refused: a general strike, then ₦2B arrears, ₦1B a year, approval −4, party −2.
+- **Test:** `tests/economy.test.mjs`.
+
+## A President's ministers come from all of Nigeria (29 Nov)
 
 - **What a player said:** "I'm the President. I need ministers and only northern ministers are available?"
 - **Why:** the three nominees for a new ministry took the President's home zone and the next two in the list. The list runs North-West, North-East, North-Central, then the South, so a North-West President always got three northern nominees. Their names also came from the President's home state.
