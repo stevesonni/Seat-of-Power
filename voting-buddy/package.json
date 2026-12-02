@@ -1,0 +1,12 @@
+{
+  "name": "voting-buddy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Voting Buddy System V0: students form 2–5 person buddy groups to go vote together.",
+  "main": "server.js",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "seed:demo": "node --no-warnings scripts/seed-demo.js"
+  }
+}
