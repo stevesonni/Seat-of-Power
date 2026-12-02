@@ -8427,8 +8427,16 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
       if (s.cor > .5) d -= 1;
       if (lv === "hard" && r() < .4) d -= 1;
       if (lv === "easy" && d < 0 && r() < .5) d += 1;
-      const H0 = next.house, loyal = Math.max(0, Math.min(H0.seats, H0.loyal + d * MEM)), k = Math.abs(loyal - H0.loyal);
-      if (loyal < H0.loyal) notes.push(["🔀 " + k + " Assembly member" + (k === 1 ? "" : "s") + " defected to the opposition. " + loyal + " of " + H0.seats + " still with you; impeachment needs " + Math.ceil(H0.seats * 2 / 3) + " against you.", "political"]);
+      const H0 = next.house;
+      // Below 30% party support, the party collapses under you: every member still with you crosses the carpet, all of
+      // them (owner, 2 Dec 2026: "if your party support goes below 30% you lose every single member of the House").
+      const collapse = s.pStab < SYS.CARPET_BELOW && H0.loyal > 0;
+      const loyal = collapse ? 0 : Math.max(0, Math.min(H0.seats, H0.loyal + d * MEM)), k = Math.abs(loyal - H0.loyal);
+      if (collapse) { notes.push(["🔀 Party support fell to " + Math.round(s.pStab) + "%: all " + H0.loyal + " of your members in the " + (NAT ? "National Assembly" : "House of Assembly") + " crossed the carpet. Not one is left with you; impeachment needs " + Math.ceil(H0.seats * 2 / 3) + ".", "crisis"]);
+        setTimeout(() => paper("MASS DEFECTION: ALL " + H0.loyal + " " + (NAT ? "LAWMAKERS" : "ASSEMBLY MEMBERS") + " DUMP " + (NAT ? "PRESIDENT" : "GOVERNOR"), "The ruling party's caucus is gone: every member crossed the carpet with party support at " + Math.round(s.pStab) + "%", false, "./art/backgrounds/" + (NAT ? "senate-chamber" : "assembly-chamber") + ".webp"), 700);
+        scWiki("Controversies", "Lost every member of the " + (NAT ? "National Assembly" : "House of Assembly") + " to defection in year " + turn + ", after party support fell to " + Math.round(s.pStab) + "%."); }
+      else if (s.pStab < SYS.CARPET_BELOW + 6 && H0.loyal > 0) notes.push(["⚠️ Party support is " + Math.round(s.pStab) + "%. Below " + SYS.CARPET_BELOW + "%, every one of your members in the " + (NAT ? "National Assembly" : "House") + " will cross the carpet.", "political"]);
+      if (!collapse && loyal < H0.loyal) notes.push(["🔀 " + k + " Assembly member" + (k === 1 ? "" : "s") + " defected to the opposition. " + loyal + " of " + H0.seats + " still with you; impeachment needs " + Math.ceil(H0.seats * 2 / 3) + " against you.", "political"]);
       if (loyal > H0.loyal) notes.push(["🤝 " + k + " Assembly member" + (k === 1 ? "" : "s") + " crossed to your side. " + loyal + " of " + H0.seats + " now with you.", "success"]);
       next.house = { ...H0, loyal };
     }

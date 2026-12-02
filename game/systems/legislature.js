@@ -237,3 +237,6 @@ export const speakerRaceLetter = ({ kind, rec = {}, old = null, rival }) => {
   };
   return { brief, stakes, labels };
 };
+
+// Below this party support, every member of the House on your side crosses the carpet, all at once (owner, 2 Dec 2026).
+export const CARPET_BELOW = 30;

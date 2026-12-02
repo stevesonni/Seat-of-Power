@@ -3,7 +3,17 @@
 
 
 
-## The minimum wage goes to the National Industrial Court (2 Dec, latest)
+## Below 30% party support, the whole caucus crosses the carpet (2 Dec, latest)
+
+- **Owner:** "if your party support goes below 30% you lose every single member of the House. They cross carpet. All of them."
+- **Built:** at the year's turn, if party support is under 30% (`SYS.CARPET_BELOW`), every member still on your side defects, in the House of Assembly for a Governor and the National Assembly for a President. You get:
+  - a note with the count and what impeachment now needs;
+  - a front page ("MASS DEFECTION: ALL 15 ASSEMBLY MEMBERS DUMP GOVERNOR");
+  - a line in the Wikipedia controversies.
+- **Warning:** a year with party support between 30% and 36% says so: below 30%, every member will cross.
+- **Test:** `tests/e2e/carpet.mjs` (25%: 15 of 15 cross; 33%: the usual drift only).
+
+## The minimum wage goes to the National Industrial Court (2 Dec)
 
 - **Owner:** "for both president and governor, anything short of raising it to 70,000, or for governor paying in full, invites a judgment from the National Industrial Court."
 - **Built** (`econbrief.js`, the "wage" letter):
