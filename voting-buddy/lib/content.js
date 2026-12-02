@@ -20,4 +20,25 @@ const MODE = {
   home: { label: 'At home (I vote in another town)', short: 'Home voter' },
 };
 
-module.exports = { STATES, PVC, MODE };
+// Election-day check-in steps, in order. `sms` is the reply code for the SMS fallback.
+const CHECKINS = [
+  { key: 'met', label: 'Met up with my buddies', short: 'Met up', sms: '1' },
+  { key: 'at_pu', label: 'At the polling unit', short: 'At PU', sms: '2' },
+  { key: 'accredited', label: 'Accredited', short: 'Accredited', sms: '3' },
+  { key: 'voted', label: 'Voted', short: 'Voted', sms: '4' },
+  { key: 'home_safe', label: 'Home safe', short: 'Home safe', sms: '5' },
+];
+const CHECKIN = Object.fromEntries(CHECKINS.map((c, i) => [c.key, { ...c, step: i + 1 }]));
+
+const INCIDENTS = {
+  violence: 'Violence or thugs',
+  intimidation: 'Intimidation or threats',
+  vote_buying: 'Vote buying',
+  bvas: 'BVAS / machine not working',
+  no_officials: 'No INEC officials or materials',
+  not_on_list: "My name or PVC isn't working",
+  separated: "I've lost my buddies",
+  other: 'Other',
+};
+
+module.exports = { STATES, PVC, MODE, CHECKINS, CHECKIN, INCIDENTS };

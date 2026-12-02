@@ -1,51 +1,67 @@
-# Voting Buddy: V0 (Super Lean)
+# Voting Buddy: V1
 
-Students form buddy groups of 2–5, ideally at the same polling unit or ward, and go to vote together. Non-partisan.
+Students form buddy groups of 2–5, ideally at the same polling unit or ward, and go to vote together. Everything is invite-only and private by design.
 
-## What V0 does
-- **Sign up** (about 1 minute): first name, WhatsApp number, campus, campus or home voter, PVC status, state, LGA, ward and optional PU code. Consent is required. No VIN is ever collected.
-- **No passwords.** Each student gets a private link and a button to send it to their own WhatsApp. Coordinators can resend it.
-- **Groups:**
-  - Create a group to get a 6-letter code, then invite on WhatsApp. Join by code or through the invite link `/g/CODE`.
-  - Maximum of 5 per group. Joining only works within the same campus.
-  - The leader sets the meeting point, time and WhatsApp group link.
-  - A warning shows if members are registered in different wards or LGAs.
-  - If the leader leaves, leadership passes on automatically.
-- **Captains:** the coordinator adds class or hall reps, and each gets a `/join?cap=CODE` link. Signups are credited to the captain.
-- **Coordinator dashboard:** totals, PVC pipeline, filters for students with no group, no PVC or home voting, a groups table, home squads grouped by state/LGA, captain leaderboard, CSV export.
-- **Admin** (`/admin/<ADMIN_KEY>`): add campuses and vetted coordinators.
-- **Guides:** PVC help, election day guide (including what to do if the election is postponed), privacy.
-- **Low data:** server-rendered pages of about 4–12KB, with no JavaScript, fonts or images. Works on Opera Mini.
+## Who sees what
+| Role | How they get in | What they see |
+|---|---|---|
+| **Student** | Invite link only (captain link or group invite). Open sign-up is blocked. | Their own account and their own group. Nothing else. No browsing or search. |
+| **Group leader** | A *verified* student who created a group | Their group's private invite link (can reset it if it leaks) |
+| **Coordinator** | Private link from an admin (can be deactivated or rotated) | **Their own campus only** |
+| **Admin** (you, Morris) | `/admin/<your key>`, one key per person | **Everything:** national totals, every campus, all problem reports, controls |
 
-**Not in V0 (planned for V1):** election-day check-ins, Election Day Card image, silent-group board, SMS fallback, automatic buddy matching.
+- **Joining a group:** only by opening the group's invite link. There are no guessable codes.
+- **Creating a group:** only after a coordinator or admin has verified the student.
+- **Bad links:** more than 20 failed secret-link attempts from one connection in 10 minutes are blocked.
+- **Hidden from search engines:** pages carry `noindex`, and `robots.txt` disallows everything.
+
+## Features
+- **Sign-up:** first name, WhatsApp number, campus or home voter, PVC status, state, LGA, ward and PU code. The campus comes from the invite.
+- **Groups:** leader-only invite link and reset; meeting point, time and WhatsApp group link; a warning when members are in different wards.
+- **Election-day check-ins:** Met up → At PU → Accredited → Voted → Home safe, plus **Report a problem** (violence, intimidation, vote buying, BVAS, missing officials, PVC not working, lost my buddies).
+- **Election Day Card:** a screenshot-friendly page plus a downloadable SVG with the meeting point, polling unit, buddies' numbers, coordinator and SMS codes.
+- **Silent-group board:** a group is flagged SILENT if nobody has checked in within an hour of check-ins opening, or the last check-in was over 2 hours ago and not everyone is home safe. Open problems are listed with a "Resolved" button.
+- **SMS fallback:** for students without data (needs an SMS provider; see below).
+- **Buddy matching (coordinator-side only):** for each student without a group, the dashboard suggests groups with space (same polling unit, then ward, then LGA) and gives a one-tap WhatsApp button that sends that student the group's invite link. Students never see other groups.
+- **Admin controls:**
+  - election-day mode on/off (turn it off and on again if the vote is postponed);
+  - election date;
+  - a banner on every page for plan changes;
+  - the ad ticker;
+  - campuses and coordinators (deactivate, or issue a new link).
+- **Ad ticker:** scrolls at the top of every page, labelled **AD**. It hides automatically:
+  - during the campaign blackout (the day before the election through election day);
+  - whenever election-day mode is on.
 
 ## Run it
 Needs Node 22.5 or newer. There are no dependencies.
 
 ```bash
 cd voting-buddy
-ADMIN_KEY=choose-a-long-secret npm start          # http://localhost:3000
+ADMIN_KEYS=long-secret-for-steve,long-secret-for-morris npm start
 ```
 
-To try it with fictional demo data, use a separate database:
+Demo with fictional data (add `ELECTION=1` to simulate election day):
 
 ```bash
-DB_PATH=data/demo.db npm run seed:demo   # prints coordinator + student links
-DB_PATH=data/demo.db npm start
+DB_PATH=data/demo.db ELECTION=1 npm run seed:demo
+DB_PATH=data/demo.db ADMIN_KEYS=demo-admin-key-123 npm start
 ```
 
 ## Environment variables
 | Var | Purpose |
 |---|---|
+| `ADMIN_KEYS` | Comma-separated admin keys, at least 12 characters each. Use long random ones. |
+| `DB_PATH` | SQLite file. Put it on a persistent, encrypted volume. |
+| `BASE_URL` | Public URL used in invite links |
+| `SMS_KEY` | Secret path segment for the inbound SMS webhook: `POST /sms/inbound/<SMS_KEY>` |
+| `SMS_NUMBER` | Number shown to students for SMS check-ins |
 | `PORT` | default 3000 |
-| `ADMIN_KEY` | enables `/admin/<key>`; must be at least 12 characters |
-| `DB_PATH` | SQLite file (default `data/voting-buddy.db`). Put this on a persistent volume when deployed. |
-| `BASE_URL` | public URL used in share links, e.g. `https://votingbuddy.ng` |
 
-## Deploying
-Any host that runs Node 22 with a persistent disk will work, for example Railway or Render with a volume, or a small VPS. Back up the SQLite file daily. Delete the data after the final election event, as promised on the privacy page.
+**SMS fallback:** set up 2-way SMS with a Nigerian provider (for example Africa's Talking or Termii) and point its inbound webhook at `/sms/inbound/<SMS_KEY>`. The webhook accepts form or JSON with `from` and `text`. Students text `1` to `5` to check in, or `HELP <message>` to report a problem.
 
-## Security notes
-- **Private links are the login,** so `Referrer-Policy: no-referrer` is set and pages aren't cached.
-- **Phone numbers** are visible only within a group and to that campus's coordinator.
-- **Abuse protection:** sign-ups and group joins are rate-limited per IP, and CSV export guards against spreadsheet formula injection.
+## Security notes and limits
+- **Private links are the login.** Treat them like passwords. Referrer leaks are blocked, and a strict Content Security Policy is set.
+- **Rotate leaked links.** Coordinator links can be rotated or deactivated, and group invites can be reset by the leader.
+- **The app can't stop someone who gets a real invite from a class rep.** Verification is the defence: only verify people you have confirmed.
+- **Keep the data small and short-lived.** Back up the database securely and delete the data after the final election event.

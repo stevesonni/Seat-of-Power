@@ -63,7 +63,42 @@ CREATE TABLE IF NOT EXISTS users (
 );
 CREATE INDEX IF NOT EXISTS users_campus ON users(campus_id);
 CREATE INDEX IF NOT EXISTS users_group ON users(group_id);
+
+CREATE TABLE IF NOT EXISTS checkins (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'web',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS checkins_user ON checkins(user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS incidents (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  campus_id INTEGER NOT NULL REFERENCES campuses(id),
+  group_id INTEGER,
+  kind TEXT NOT NULL,
+  note TEXT,
+  source TEXT NOT NULL DEFAULT 'web',
+  resolved INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS incidents_campus ON incidents(campus_id, resolved);
+
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 `);
+
+// Migrations for databases created by V0.
+function addCol(table, col, def) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  if (!cols.includes(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+}
+addCol('users', 'verified', 'INTEGER NOT NULL DEFAULT 0');
+addCol('users', 'verified_at', 'TEXT');
+addCol('groups', 'invite', 'TEXT');
+addCol('coordinators', 'active', 'INTEGER NOT NULL DEFAULT 1');
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS groups_invite ON groups(invite)');
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I confusion
 function code(len = 6) {
@@ -72,8 +107,15 @@ function code(len = 6) {
   for (const b of bytes) s += ALPHABET[b % ALPHABET.length];
   return s;
 }
-const token = () => crypto.randomBytes(18).toString('base64url');
+const token = (bytes = 18) => crypto.randomBytes(bytes).toString('base64url');
+
+// Backfill unguessable invite tokens for old groups.
+for (const g of db.prepare('SELECT id FROM groups WHERE invite IS NULL').all()) {
+  db.prepare('UPDATE groups SET invite = ? WHERE id = ?').run(token(16), g.id);
+}
 
 const q = (sql) => db.prepare(sql);
+const getSetting = (k, d = '') => q('SELECT value FROM settings WHERE key = ?').get(k)?.value ?? d;
+const setSetting = (k, v) => q('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(k, v);
 
-module.exports = { db, q, code, token };
+module.exports = { db, q, code, token, getSetting, setSetting };
