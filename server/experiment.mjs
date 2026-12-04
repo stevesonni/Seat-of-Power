@@ -51,6 +51,7 @@ export const completeAssignment = (cur, r = Math.random) => { const out = { ...(
    dissolved, removed, recalled, broke) and shared a card. The front door can only
    change a first-time player's game, so it is also compared on first-timers
    alone (the "first_visit" event, sent by every new player in either group). */
+export const SHARE_DONE = ["card_share_sent", "card_share_wa"];
 export const ENDING_EVENTS = ["ending", "lga_end", "senate_end", "amb_end"];
 export const FULL_TERM = {
   ending: ["Served two terms", "Stepped down", "Voted out", "Ran for President"],
@@ -64,12 +65,13 @@ export const experimentSummary = (S) => {
   const finished = new Set(ENDING_EVENTS.flatMap(e => Object.keys((ev[e] || {}).players || {})));
   const full = new Set(ENDING_EVENTS.flatMap(e => playersOf(ev[e], FULL_TERM[e])));
   const early = new Set([...finished].filter(w => !full.has(w)));
-  const shared = new Set(Object.keys((ev.card_share || {}).players || {}));
+  // "shared a card": the phone confirmed it went, or WhatsApp opened with it (from 4 Dec 2026); "pressed Share": the tap.
+  const shared = new Set(SHARE_DONE.flatMap(e => Object.keys((ev[e] || {}).players || {}))), pressed = new Set(Object.keys((ev.card_share || {}).players || {}));
   const firsts = new Set(Object.keys((ev.first_visit || {}).players || {}));
   const pc = (a, b) => b ? Math.round(a / b * 1000) / 10 : null;
   const group = (who) => { const n = who.length, timed = who.filter(w => play[w]), quit = timed.filter(w => (play[w].s || 0) < 300).length;
     return { players: n, timed: timed.length, earlyPct: pc(quit, timed.length), finishedPct: pc(who.filter(w => finished.has(w)).length, n),
-      fullPct: pc(who.filter(w => full.has(w)).length, n), endedEarlyPct: pc(who.filter(w => early.has(w)).length, n), sharedPct: pc(who.filter(w => shared.has(w)).length, n) }; };
+      fullPct: pc(who.filter(w => full.has(w)).length, n), endedEarlyPct: pc(who.filter(w => early.has(w)).length, n), sharedPct: pc(who.filter(w => shared.has(w)).length, n), pressedPct: pc(who.filter(w => pressed.has(w)).length, n) }; };
   return PILLARS.map(p => { const E = ev["exp_" + p.id] || { values: {} }, ids = (g) => Object.keys((E.values[g] || {}).p || {});
     const row = { id: p.id, nm: p.nm, on: group(ids("on")), off: group(ids("off")) };
     if (p.id === "front") { row.onNew = group(ids("on").filter(w => firsts.has(w))); row.offNew = group(ids("off").filter(w => firsts.has(w))); }
@@ -90,4 +92,17 @@ export const DROP_PILLARS = ["start", "screen", "stagger", "words", "drama", "ju
 export const dropOffSplit = (S, id, now = Date.now(), idleMs = 30 * 60e3) => {
   const E = ((S && S.ev) || {})["exp_" + id] || { values: {} }, half = (g) => new Set(Object.keys((E.values[g] || {}).p || {}));
   return { id, on: dropOff(S, now, idleMs, half("on")), off: dropOff(S, now, idleMs, half("off")) };
+};
+
+/* Sharing, counted honestly (owner, 4 Dec 2026: "are people sharing their cards outside the game?"). Players who
+   pressed Share; of those, whose phone confirmed the share, who closed it, and who went to WhatsApp instead; the most
+   shared cards; and the new players who arrived from a shared card's link, and how many of them went on to play.
+   Counts are players (each once per event), from the version that added them. */
+export const shareSummary = (S) => {
+  const ev = (S && S.ev) || {}, play = (S && S.play) || {}, ids = (e) => Object.keys((ev[e] || {}).players || {});
+  const pressed = ids("card_share"), sent = ids("card_share_sent"), cancelled = ids("card_share_cancel"), wa = ids("card_share_wa"), arrived = ids("arrived_card");
+  const finished = new Set(ENDING_EVENTS.flatMap(e => ids(e))), stayed = arrived.filter(w => play[w] && (play[w].s || 0) >= 300).length;
+  const cards = Object.entries((ev.card_share || {}).values || {}).map(([k, x]) => [k, Object.keys((x || {}).p || {}).length]).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const from = Object.entries((ev.arrived_card || {}).values || {}).map(([k, x]) => [k, Object.keys((x || {}).p || {}).length]).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  return { pressed: pressed.length, sent: sent.length, cancelled: cancelled.length, wa: wa.length, arrived: arrived.length, stayed, ended: arrived.filter(w => finished.has(w)).length, cards, from };
 };

@@ -18,6 +18,8 @@
   <script>
     // Inside a frame (Lagos Life, or anyone embedding us): straight to the game, never this page.
     try { if (window.top !== window) location.replace("/play" + location.search); } catch (e) { location.replace("/play" + location.search); }
+    // Arrived from a shared card (?c=…): kept once on this device, and reported by the game when it opens.
+    try { var c = new URLSearchParams(location.search).get("c"); if (c && !localStorage.getItem("sop_from_card")) localStorage.setItem("sop_from_card", JSON.stringify({ c: String(c).replace(/[^a-z0-9_-]/gi, "").slice(0, 24), at: Date.now(), sent: false })); } catch (e) {}
   </script>
   <style>
     :root { --ink: #fff; --bg: #0b1a12; --gold1: #ffe08a; --gold2: #e9a52b; --green: #19a463; }

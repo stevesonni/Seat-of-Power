@@ -22,7 +22,7 @@ import { makeCabinets } from "./cabinet.mjs";
 import { makeFederation } from "./federation.mjs";
 import { careerOf, careerName, keepBackup } from "./saves.mjs";
 import { makeShop } from "./shop.mjs";
-import { dropOff, dropOffSplit, DROP_PILLARS, PILLARS, experimentSummary } from "./experiment.mjs";
+import { dropOff, dropOffSplit, DROP_PILLARS, PILLARS, experimentSummary, shareSummary } from "./experiment.mjs";
 import { makeToriAI, makeToriReplies, makeToriCompose, makeBioAI } from "./tori-ai.mjs";
 import { wikiPage, WIKI_PAGES } from "./wiki.mjs";
 
@@ -144,7 +144,7 @@ loadPage();
 // The landing page for seatofpower.online (public/landing.html).
 let landing = ""; try { landing = fs.readFileSync(path.join(ROOT, "landing.html"), "utf8"); } catch (e) { landing = page; }
 
-const guideIps = new Map();
+const guideIps = new Map(), openHits = new Map(); // openHits: anonymous web counting, per address
 const readGuideVotes = () => { try { return JSON.parse(fs.readFileSync(path.join(DATA, "guide-votes.json"), "utf8")) || {}; } catch (e) { return {}; } };
 const send = (res, code, body, type = "application/json") => {
   res.writeHead(code, { ...baseHeaders, "Content-Type": type, "Cache-Control": "no-store" });
@@ -469,6 +469,17 @@ http.createServer(async (req, res) => {
       try { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(path.join(DATA, "guide-votes.json"), JSON.stringify(V)); } catch (e) {}
       return send(res, 200, { ok: true });
     }
+    // Events and play time from a player outside Lagos Life (seatofpower.online): counted under an anonymous id for the
+    // device, never a name. Limited per address so nobody can flood the counts.
+    if (req.method === "POST" && /^\/api\/open\/(track|play)$/.test(url.pathname)) {
+      let b; try { b = JSON.parse(await readBody(req, 16_000)); } catch (e) { return send(res, 400, { error: "bad_request" }); }
+      const dev = String(b.device || ""), ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim(), now = Date.now();
+      if (!/^[a-z0-9]{20}$/.test(dev)) return send(res, 400, { error: "bad_request" });
+      const L = openHits.get(ip) || { t: now, n: 0 }; if (now - L.t > 600000) { L.t = now; L.n = 0; } L.n++; openHits.set(ip, L);
+      if (L.n > 200) return send(res, 429, { error: "slow_down" });
+      const out = await api[url.pathname === "/api/open/track" ? "/api/track" : "/api/play"]({ items: b.items, event: b.event, value: b.value, sec: b.sec }, "web_" + dev);
+      return send(res, out._code || 200, out);
+    }
     // Feedback from a player whose Lagos Life session could not be confirmed (or who opened
     // the game directly): kept all the same, marked anonymous, five a day per address.
     if (req.method === "POST" && url.pathname === "/api/feedback-open") {
@@ -534,7 +545,7 @@ http.createServer(async (req, res) => {
       const S = statsNow(), evs = Object.entries(S.ev).sort((a, b) => Object.keys(b[1].players).length - Object.keys(a[1].players).length);
       if (url.searchParams.get("format") === "stats") {
         const out = {}; evs.forEach(([e, E]) => { const np = Object.keys(E.players).length; out[e] = { players: np, values: Object.fromEntries(Object.entries(E.values).map(([v, V]) => [v, { players: Object.keys(V.p).length, times: V.n, pct: np ? Math.round(Object.keys(V.p).length / np * 100) : 0 }])) }; });
-        out._playtime = playSummary(S); out._experiment = experimentSummary(S); out._dropoff = dropOff(S); out._dropoffSplit = DROP_PILLARS.map(id => dropOffSplit(S, id));
+        out._playtime = playSummary(S); out._experiment = experimentSummary(S); out._shares = shareSummary(S); out._dropoff = dropOff(S); out._dropoffSplit = DROP_PILLARS.map(id => dropOffSplit(S, id));
         return send(res, 200, out);
       }
       const statsHtml = evs.length ? evs.map(([e, E]) => { const np = Object.keys(E.players).length, vs = Object.entries(E.values).map(([v, V]) => [v, Object.keys(V.p).length, V.n]).sort((a, b) => b[1] - a[1]);
@@ -550,11 +561,20 @@ http.createServer(async (req, res) => {
       const XS = experimentSummary(S), cell = (v, good) => v == null ? '<span class="m">–</span>' : '<b style="color:' + (good ? "#0b6b42" : "#13261c") + '">' + v + '%</b>';
       const expHtml = '<h2 style="margin:22px 0 8px">The experiment</h2><div class="m" style="margin-bottom:8px">Each new player gets each change on or off at random. Compare the two rows: fewer early quits, more full terms, fewer early endings and more shares mean it helps. "Reached an ending" counts any ending; "full term" means they served it out; "ended early" means impeached, dissolved, removed, recalled or broke. Trust a difference only once both groups have a hundred players or more.</div>'
         + XS.map(x => { const better = (a, b, lower) => a != null && b != null && (lower ? a < b : a > b);
-          const rows = (pairs) => pairs.map(([g, A, B]) => '<span><b>' + g + '</b></span><span>' + A.players + '</span><span>' + cell(A.earlyPct, better(A.earlyPct, B.earlyPct, true)) + '</span><span>' + cell(A.finishedPct, false) + '</span><span>' + cell(A.fullPct, better(A.fullPct, B.fullPct)) + '</span><span>' + cell(A.endedEarlyPct, better(A.endedEarlyPct, B.endedEarlyPct, true)) + '</span><span>' + cell(A.sharedPct, better(A.sharedPct, B.sharedPct)) + '</span>').join("");
-          return '<div class="c"><b>' + esc(x.nm) + '</b><div style="display:grid;grid-template-columns:110px repeat(6,1fr);gap:6px;margin-top:8px;font-size:14px"><span class="m"></span><span class="m">players</span><span class="m">left under 5 min</span><span class="m">reached an ending</span><span class="m">full term</span><span class="m">ended early</span><span class="m">shared a card</span>'
+          const rows = (pairs) => pairs.map(([g, A, B]) => '<span><b>' + g + '</b></span><span>' + A.players + '</span><span>' + cell(A.earlyPct, better(A.earlyPct, B.earlyPct, true)) + '</span><span>' + cell(A.finishedPct, false) + '</span><span>' + cell(A.fullPct, better(A.fullPct, B.fullPct)) + '</span><span>' + cell(A.endedEarlyPct, better(A.endedEarlyPct, B.endedEarlyPct, true)) + '</span><span>' + cell(A.sharedPct, better(A.sharedPct, B.sharedPct)) + '</span><span>' + cell(A.pressedPct, false) + '</span>').join("");
+          return '<div class="c"><b>' + esc(x.nm) + '</b><div style="display:grid;grid-template-columns:110px repeat(7,1fr);gap:6px;margin-top:8px;font-size:14px"><span class="m"></span><span class="m">players</span><span class="m">left under 5 min</span><span class="m">reached an ending</span><span class="m">full term</span><span class="m">ended early</span><span class="m">shared a card</span><span class="m">pressed Share</span>'
             + rows([["on", x.on, x.off], ["off", x.off, x.on]])
             + (x.onNew ? rows([["on · new", x.onNew, x.offNew], ["off · new", x.offNew, x.onNew]]) : '') + '</div>'
             + (x.onNew ? '<div class="m" style="margin-top:6px;font-size:13px">The cold open only plays for a player with no save and no politician, so judge this change on the "new" rows: first-time players only (counted from this version on).</div>' : '') + '</div>'; }).join("");
+      // Sharing: pressed, sent, cancelled, WhatsApp; and who arrived from a shared card (counted from 4 Dec 2026).
+      const SH = shareSummary(S), pcs = (a, b) => b ? Math.round(a / b * 100) + "%" : "–";
+      const shareHtml = '<h2 style="margin:22px 0 8px">Shared cards</h2><div class="m" style="margin-bottom:8px">Counted from 4 December 2026. "Sent" means the phone confirmed the share; "WhatsApp" means the phone had no share sheet and WhatsApp opened with the card\'s text. Every shared link carries the card\'s tag (seatofpower.online/?c=…), so new players who arrive from one are counted. Players, not taps.</div>'
+        + '<div class="c"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:14px"><span class="m">pressed Share</span><span class="m">sent</span><span class="m">closed without sending</span><span class="m">WhatsApp</span>'
+        + '<b>' + SH.pressed + '</b><b>' + SH.sent + ' (' + pcs(SH.sent, SH.pressed) + ')</b><b>' + SH.cancelled + ' (' + pcs(SH.cancelled, SH.pressed) + ')</b><b>' + SH.wa + ' (' + pcs(SH.wa, SH.pressed) + ')</b></div>'
+        + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:14px;margin-top:12px"><span class="m">arrived from a card</span><span class="m">played 5 minutes or more</span><span class="m">reached an ending</span>'
+        + '<b>' + SH.arrived + '</b><b>' + SH.stayed + ' (' + pcs(SH.stayed, SH.arrived) + ')</b><b>' + SH.ended + ' (' + pcs(SH.ended, SH.arrived) + ')</b></div>'
+        + (SH.cards.length ? '<div class="m" style="margin-top:10px;font-size:13px">Most shared: ' + SH.cards.map(([k, n]) => esc(k) + ' ' + n).join(' · ') + '</div>' : '')
+        + (SH.from.length ? '<div class="m" style="font-size:13px">Brought players in: ' + SH.from.map(([k, n]) => esc(k) + ' ' + n).join(' · ') + '</div>' : '') + '</div>';
       // Where players leave: each player's last screen, for players not seen in 30 minutes.
       const DO = dropOff(S), dmax = Math.max(1, ...DO.screens.map(x => x.n));
       const dropHtml = '<h2 style="margin:22px 0 8px">Where players leave</h2><div class="m" style="margin-bottom:8px">The last screen each player was on, for players not seen in the last 30 minutes (' + DO.left + ' left, ' + DO.here + ' playing or just stopped). Counted from 5 November 2026; anonymous counts only.</div>'
@@ -574,7 +594,7 @@ http.createServer(async (req, res) => {
         + '<div class="k"><div><b>' + rows.length + '</b>messages</div><div><b>' + avg + ' ★</b>average of ' + rated.length + '</div><div><b>' + new Set(rows.map(r => r.player)).size + '</b>players</div></div>'
         + (() => { const V = readGuideVotes(), ks = Object.keys(V); return '<h2 style="margin:22px 0 8px">The guide: was this helpful?</h2>' + (ks.length ? '<div class="c">' + ks.sort((a, b) => (V[b].yes + V[b].no) - (V[a].yes + V[a].no)).map(k => '<div>' + esc(k) + ': 👍 ' + V[k].yes + ' · 👎 ' + V[k].no + '</div>').join("") + '</div>' : '<div class="m">No votes yet.</div>'); })()
         + playHtml
-        + dropHtml + dropSplitHtml + expHtml
+        + dropHtml + dropSplitHtml + expHtml + shareHtml
         + coHtml
         + '<h2 style="margin:22px 0 8px">What players choose</h2><div class="m" style="margin-bottom:8px">Anonymous: each player counts once per answer. <a href="?key=' + encodeURIComponent(FEEDBACK_KEY) + '&format=stats">as JSON</a></div>' + statsHtml
         + '<h2 style="margin:22px 0 8px">Messages</h2>'
@@ -588,7 +608,8 @@ http.createServer(async (req, res) => {
     // straight to the game.
     const host = String(req.headers.host || "").toLowerCase().replace(/:\d+$/, ""), site = /^(www\.)?seatofpower\.online$/.test(host) || process.env.LANDING_ALL === "1";
     if (url.pathname === "/" && site && req.headers["sec-fetch-dest"] !== "iframe") {
-      if (url.search) { res.writeHead(302, { ...baseHeaders, Location: "/play" + url.search }); return res.end(); }
+      // A shared card's link (?c= only) shows the landing page, which keeps the tag for the game; any other code goes straight in.
+      if (url.search && [...url.searchParams.keys()].some(k => k !== "c")) { res.writeHead(302, { ...baseHeaders, Location: "/play" + url.search }); return res.end(); }
       return send(res, 200, landing, TYPES[".html"]);
     }
     // So search engines find the guide (owner, 23 Nov 2026: "our how to play, did you let it go live").

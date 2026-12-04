@@ -3,7 +3,25 @@
 
 
 
-## Below 30% party support, the whole caucus crosses the carpet (2 Dec, latest)
+## Sharing, counted honestly; web players counted at all (4 Dec, latest)
+
+- **Owner:** "are people sharing their cards outside the game?" The dashboard's "shared a card" counted the press of Share, not a share; nobody arriving from a card could be seen.
+- **Every share path now counts what happened** (`sendCard`):
+  - `card_share`: Share was pressed;
+  - `card_share_sent`: the phone confirmed the share;
+  - `card_share_cancel`: the share sheet was closed;
+  - `card_share_wa`: there was no share sheet, so WhatsApp opened instead.
+  - This covers the term cards, achievement cards, the Wikipedia record, the daily decision and the result's WhatsApp button.
+- **Every shared link carries the card's tag:** `seatofpower.online/?c=ach_builder` (`SYS.shareLink`, `SYS.tagShareText`).
+  - A card's link opens the landing page (other codes still go straight into the game), which keeps the tag.
+  - The game reports `arrived_card` once per device.
+- **Web players were never counted:** events and play time were sent only inside Lagos Life. Players on seatofpower.online now send them to `/api/open/track` and `/api/open/play`, under an anonymous id for the device (no name), limited per address. From now on the experiment and the drop-off chart include web players.
+- **Dashboard:**
+  - "shared a card" now means sent or WhatsApp; a new column, "pressed Share", keeps the old meaning.
+  - A new **Shared cards** section shows pressed, sent, closed and WhatsApp; who arrived from a card, how many played 5+ minutes, and how many reached an ending; and the most shared cards and the cards that brought players in.
+- **Tests:** `tests/shares.test.mjs`, `tests/e2e/shares.mjs` (on the real server).
+
+## Below 30% party support, the whole caucus crosses the carpet (2 Dec)
 
 - **Owner:** "if your party support goes below 30% you lose every single member of the House. They cross carpet. All of them."
 - **Built:** at the year's turn, if party support is under 30% (`SYS.CARPET_BELOW`), every member still on your side defects, in the House of Assembly for a Governor and the National Assembly for a President. You get:

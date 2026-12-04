@@ -16,11 +16,11 @@ test("six pillars, each on or off at random, completed and overridable", () => {
 
 test("the dashboard compares the two groups on early quits, finished terms and shared cards", () => {
   const S = { ev: { exp_money: { players: { a: 1, b: 1, c: 1, d: 1 }, values: { on: { p: { a: 1, b: 1 } }, off: { p: { c: 1, d: 1 } } } },
-    ending: { players: { a: 1 } }, lga_end: { players: { b: 1 } }, card_share: { players: { a: 1 } } },
+    ending: { players: { a: 1 } }, lga_end: { players: { b: 1 } }, card_share: { players: { a: 1, b: 1 } }, card_share_sent: { players: { a: 1 } } }, // b pressed Share and closed it
     play: { a: { s: 1200 }, b: { s: 400 }, c: { s: 100 }, d: { s: 90 } } };
   const X = SYS.experimentSummary(S).find(x => x.id === "money");
-  assert.deepEqual(X.on, { players: 2, timed: 2, earlyPct: 0, finishedPct: 100, fullPct: 0, endedEarlyPct: 100, sharedPct: 50 });
-  assert.deepEqual(X.off, { players: 2, timed: 2, earlyPct: 100, finishedPct: 0, fullPct: 0, endedEarlyPct: 0, sharedPct: 0 });
+  assert.deepEqual(X.on, { players: 2, timed: 2, earlyPct: 0, finishedPct: 100, fullPct: 0, endedEarlyPct: 100, sharedPct: 50, pressedPct: 100 });
+  assert.deepEqual(X.off, { players: 2, timed: 2, earlyPct: 100, finishedPct: 0, fullPct: 0, endedEarlyPct: 0, sharedPct: 0, pressedPct: 0 });
   assert.equal(SYS.experimentSummary({}).length, 19, "no data yet: nineteen empty rows, no crash");
 });
 

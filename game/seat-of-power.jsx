@@ -3193,7 +3193,7 @@ const DailyScreen = ({ onClose }) => {
             <div style={{ textAlign: "center", fontSize: tall ? TS(18) : TS(26), color: CL.tm }}>{total ? <><b style={{ color: CL.txt }}>{pct(pick)}%</b> of {total.toLocaleString()} governors chose like you.</> : "Other governors' choices appear as they play."}</div>
             {streak > 0 && <div className="sop-pop" style={{ textAlign: "center", fontSize: tall ? TS(24) : TS(36), fontWeight: 900, color: "#e8590c" }}><Flame n={streak} lit size={tall ? 30 : 42} /> day{streak === 1 ? "" : "s"} in a row</div>}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-              <PillBtn onClick={() => { try { window.open("https://wa.me/?text=" + encodeURIComponent(share), "_blank"); } catch (e) {} }}><span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><img src="./art/icons/icon-share.webp" alt="" style={{ width: 26, height: 26 }} />Share on WhatsApp</span></PillBtn>
+              <PillBtn onClick={() => { track("card_share", "daily"); track("card_share_wa", "daily"); try { window.open("https://wa.me/?text=" + encodeURIComponent(SYS.tagShareText(share, "daily")), "_blank"); } catch (e) {} }}><span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><img src="./art/icons/icon-share.webp" alt="" style={{ width: 26, height: 26 }} />Share on WhatsApp</span></PillBtn>
               <PillBtn tone="plain" onClick={() => { try { navigator.clipboard?.writeText(share); window.SOP_toast && window.SOP_toast("Copied: paste it in your status", "ok"); } catch (e) {} }}>Copy result</PillBtn>
             </div>
             <PillBtn tone="plain" onClick={onClose}>Done · a new one tomorrow</PillBtn>
@@ -5064,14 +5064,21 @@ const termCardPng = (card) => new Promise((done) => {
   g.fillStyle = "#12301f"; g.fillRect(0, H - 130, W, 130); g.fillStyle = "#fff"; g.font = "bold 40px " + sans; g.fillText(card.foot || "Play free: seatofpower.online", 60, H - 52);
   c.toBlob(b => done(b), "image/png");
 });
-const shareTermCard = async (card, text) => {
-  track("card_share", card.id);
-  try { const blob = await termCardPng(card), file = new File([blob], "seat-of-power-" + card.id + ".png", { type: "image/png" });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
-  } catch (e) { if (e && e.name === "AbortError") return; }
-  const u = "https://wa.me/?text=" + encodeURIComponent(text); try { window.open(u, "_blank"); } catch (e) { location.href = u; }
+/* Sharing a picture card, counted honestly (owner, 4 Dec 2026): "card_share" when Share is pressed, then
+   "card_share_sent" when the phone confirms it went, "card_share_cancel" when it was closed, or "card_share_wa" when
+   WhatsApp was opened instead (no share sheet). The link in the text carries the card's tag (SYS.shareLink). */
+const sendCard = async ({ tag, png, name, text }) => {
+  track("card_share", tag); const t = SYS.tagShareText(text, tag);
+  try { const blob = png ? await png() : null;
+    if (blob) { const file = new File([blob], name || "seat-of-power-" + tag + ".png", { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: t }); track("card_share_sent", tag); return; }
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); }
+  } catch (e) { if (e && e.name === "AbortError") { track("card_share_cancel", tag); return; } }
+  track("card_share_wa", tag);
+  const u = "https://wa.me/?text=" + encodeURIComponent(t); try { window.open(u, "_blank"); } catch (e) { location.href = u; }
 };
+if (typeof window !== "undefined") window.SOP_sendCardTest = (o) => window.SOP_TEST ? sendCard(o) : null;
+const shareTermCard = (card, text) => sendCard({ tag: card.id, png: () => termCardPng(card), name: "seat-of-power-" + card.id + ".png", text });
 const TermCards = ({ cards, title }) => <div data-testid="term-cards" style={{ maxWidth: 900, margin: "22px auto 0", textAlign: "left" }}>
   <h3 style={{ fontFamily: F.d, color: CL.txt, margin: "0 0 4px", fontSize: TALL() ? TS(30) : TS(46) }}>{title || tr("Your term in six cards")}</h3>
   <div style={{ display: "grid", gridTemplateColumns: TALL() ? "1fr" : "repeat(2, 1fr)", gap: 12, marginTop: 10 }}>{cards.map(c => <div key={c.id} style={{ background: "#fffaf0", border: "1px solid " + CL.bdr, borderRadius: 18, overflow: "hidden" }}>
@@ -5308,14 +5315,9 @@ const achCardPng = async (c) => {
   g.fillStyle = "#ffffff"; g.font = "bold 34px " + sans; g.fillText("The Seat of Power · play free: seatofpower.online", 540, 1285);
   return await new Promise(res => cv.toBlob(res, "image/png"));
 };
-const shareAchCard = async (c) => {
-  track("card_share", "ach_" + c.id);
+const shareAchCard = (c) => {
   const text = c.t + "! " + (c.big ? c.big + ". " : "") + c.line + " Play The Seat of Power: " + SYS.SHARE_URL;
-  try { const blob = await achCardPng(c), file = new File([blob], "seat-of-power-" + c.id + ".png", { type: "image/png" });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
-  } catch (e) { if (e && e.name === "AbortError") return; }
-  const u = "https://wa.me/?text=" + encodeURIComponent(text); try { window.open(u, "_blank"); } catch (e) { location.href = u; }
+  return sendCard({ tag: "ach_" + c.id, png: () => achCardPng(c), name: "seat-of-power-" + c.id + ".png", text });
 };
 const achQueue = []; let achOpen = false;
 const showAchCard = (c) => { achQueue.push(c); achNext(); };
@@ -13061,9 +13063,9 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
     try {
       const blob = await wikiShareCard(w, kind);
       const file = new File([blob], "seat-of-power-" + kind + ".png", { type: "image/png" });
-      const url = location.origin + location.pathname;
+      const tag = "wiki_" + kind, url = SYS.shareLink(tag); track("card_share", tag);
       const text = w.title + ", " + (NAT ? "President of Nigeria" : "Governor of " + state.replace(/_/g, " ") + " State") + ": my record in The Seat of Power. Play: " + url;
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text, url }); return; }
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text, url }); track("card_share_sent", tag); } catch (e) { if (e && e.name === "AbortError") track("card_share_cancel", tag); else throw e; } return; }
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
       try { navigator.clipboard && navigator.clipboard.writeText(text); } catch (e) {}
       window.SOP_toast && window.SOP_toast("Card saved. Link copied: post it with the image.");
@@ -14566,7 +14568,7 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
           }} v="secondary" style={{ fontSize: TS(34) }}>📖 Share Bio</Bt>}
           {!VATAR && <Bt onClick={() => { try { navigator.clipboard?.writeText(shareT); window.SOP_toast && window.SOP_toast("Copied: paste it anywhere", "ok"); } catch (e) {} }} v="secondary" style={{ fontSize: TS(34) }}>📋 Copy</Bt>}
           {!VATAR && <Bt onClick={() => window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(shareT))} style={{ background: "#000", color: "#fff", fontSize: TS(34) }}>𝕏 Post</Bt>}
-          {!VATAR && <Bt onClick={() => window.open("https://wa.me/?text=" + encodeURIComponent(shareT))} style={{ background: "#25D366", color: "#fff", fontSize: TS(34) }}>WhatsApp</Bt>}
+          {!VATAR && <Bt onClick={() => { track("card_share", "result"); track("card_share_wa", "result"); window.open("https://wa.me/?text=" + encodeURIComponent(SYS.tagShareText(shareT, "result"))); }} style={{ background: "#25D366", color: "#fff", fontSize: TS(34) }}>WhatsApp</Bt>}
           <Bt v="ghost" onClick={() => setShowWiki(false)} style={{ fontSize: TS(34) }}>← Back</Bt>
         </div>
       </div>
@@ -14663,7 +14665,7 @@ const GovScreen = ({ setup: rawSetup, onEnd, onHelp, loadedSave }) => {
             <Bt onClick={() => setShowWiki(true)}>📖 Your biography</Bt>
             {!VATAR && <Bt onClick={() => { try { navigator.clipboard?.writeText(shareT); window.SOP_toast && window.SOP_toast("Copied: paste it anywhere", "ok"); } catch (e) {} }} v="secondary" style={{ fontSize: TS(34) }}>📋 Copy</Bt>}
             {!VATAR && <Bt onClick={() => window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(shareT))} style={{ background: "#000", color: "#fff", fontSize: TS(34) }}>𝕏</Bt>}
-            {!VATAR && <Bt onClick={() => window.open("https://wa.me/?text=" + encodeURIComponent(shareT))} style={{ background: "#25D366", color: "#fff", fontSize: TS(34) }}>WhatsApp</Bt>}
+            {!VATAR && <Bt onClick={() => { track("card_share", "result"); track("card_share_wa", "result"); window.open("https://wa.me/?text=" + encodeURIComponent(SYS.tagShareText(shareT, "result"))); }} style={{ background: "#25D366", color: "#fff", fontSize: TS(34) }}>WhatsApp</Bt>}
           </div>
           <TermCards cards={tcards} />
           </>}
@@ -20315,6 +20317,11 @@ function App() {
       let counted = false; try { counted = !!localStorage.getItem("sop_first_visit"); localStorage.setItem("sop_first_visit", String(Date.now())); } catch (e) {}
       if (!counted) track("first_visit", linked ? "link" : "direct");
       if (pillarOn("front") && !seen && !linked) setPro(true); }); }, []);
+  // Arrived from a shared card (owner, 4 Dec 2026): the tag from the address (?c=…), or kept by the landing page, is
+  // reported once per device as "arrived_card"; the dashboard follows these players to see who went on to play.
+  useEffect(() => { try { const q = new URLSearchParams(location.search).get("c"), K = SYS.ARRIVAL_KEY; let A = null; try { A = JSON.parse(localStorage.getItem(K) || "null"); } catch (e) {}
+    if (q && !A) A = { c: String(q).replace(/[^a-z0-9_-]/gi, "").slice(0, 24), at: Date.now(), sent: false };
+    if (A && !A.sent && A.c) { track("arrived_card", A.c); localStorage.setItem(K, JSON.stringify({ ...A, sent: true })); } } catch (e) {} }, []);
   // Re-render on rotation so TALL() layouts switch with the screen.
   const [, setShape] = useState(TALL());
   useEffect(() => {

@@ -19,6 +19,10 @@
   var cache = {}, dirty = {}, timer = null;
   // One device at a time: this open of the game has its own id; the newest open owns the save (server: activeDev).
   var DEVICE = (function () { var a = "abcdefghijklmnopqrstuvwxyz0123456789", x = ""; for (var i = 0; i < 20; i++) x += a[Math.floor(Math.random() * a.length)]; return x; })();
+  // A lasting id for this device, for players outside Lagos Life: their events and play time are counted anonymously
+  // (owner, 4 Dec 2026: "are people sharing their cards outside the game?" Until now only Lagos Life was counted).
+  var WEBDEV = (function () { try { var v = localStorage.getItem("sop_dev"); if (!v || !/^[a-z0-9]{20}$/.test(v)) { v = DEVICE; localStorage.setItem("sop_dev", v); } return v; } catch (e) { return DEVICE; } })();
+  function openCall(path, body) { return fetch("/api/open/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ device: WEBDEV }, body || {})), keepalive: true }).then(function (x) { return x.json(); }); }
   var moved = false;
   window.SOP_ENTS = {};
 
@@ -167,8 +171,8 @@
   window.SOP_dailyVote = function (day, choice) { return ready.then(function (on) { if (!on) return null; return call("/api/daily/vote", { day: day, choice: choice }); }).catch(function () { return null; }); };
   window.SOP_dailyStats = function (day) { return ready.then(function (on) { if (!on) return null; return call("/api/daily/stats", { day: day }); }).catch(function () { return null; }); };
   // Time played: the server keeps the total for this player across devices.
-  window.SOP_playSend = function (sec) { ready.then(function (on) { if (on) return call("/api/play", { sec: sec }).then(function (r) { if (r && r.total && window.SOP_playTotal) window.SOP_playTotal(r.total); }); }).catch(function () {}); };
-  ready.then(function (on) { if (on) window.SOP_playSend(0); });
+  window.SOP_playSend = function (sec) { ready.then(function (on) { return (on ? call("/api/play", { sec: sec }) : openCall("play", { sec: sec })).then(function (r) { if (r && r.total && window.SOP_playTotal) window.SOP_playTotal(r.total); }); }).catch(function () {}); };
+  ready.then(function () { window.SOP_playSend(0); });
   // Player companies: the shared list, registering (buys company_registration when
   // there is no credit), hires by other governors, and the owner's fees.
   window.SOP_companies = function () { return ready.then(function (on) { if (!on) return null; return call("/api/company/list"); }).catch(function () { return null; }); };
@@ -186,7 +190,7 @@
   var trackQ = [], trackT = null;
   window.SOP_track = function (event, value) {
     if (!event || value == null) return; trackQ.push({ event: event, value: String(value) });
-    clearTimeout(trackT); trackT = setTimeout(function () { var items = trackQ.splice(0, 20); ready.then(function (on) { if (on && items.length) return call("/api/track", { items: items }); }).catch(function () {}); }, 1500);
+    clearTimeout(trackT); trackT = setTimeout(function () { var items = trackQ.splice(0, 20); ready.then(function (on) { if (!items.length) return; return on ? call("/api/track", { items: items }) : openCall("track", { items: items }); }).catch(function () {}); }, 1500);
   };
   // The daily Hall: a career's end is counted; a result is entered once a day; the week opens on Monday.
   window.SOP_hallFinish = function () { return ready.then(function (on) { if (on) return call("/api/hall/finish"); }).catch(function () { return null; }); };

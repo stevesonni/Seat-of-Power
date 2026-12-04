@@ -335,6 +335,14 @@ export const dailyFor = (n) => {
 // Spoiler-free share text: three coloured squares for approval, money and party,
 // and the link that opens the same day's decision (a share with no link is a dead end).
 export const SHARE_URL = "https://seatofpower.online";
+/* A shared link carries the card it came with (owner, 4 Dec 2026: "are people sharing their cards outside the game?"):
+   seatofpower.online/?c=<card>. Whoever opens it is counted as arriving from a card. */
+export const shareLink = (tag) => SHARE_URL + "/?c=" + encodeURIComponent(String(tag || "card").replace(/[^a-z0-9_-]/gi, "").slice(0, 24) || "card");
+// The game's bare address in a share text gets the tag; a deeper link (/wiki) is left alone; no address, one is added.
+export const tagShareText = (text, tag) => { const t = String(text || ""), L = shareLink(tag), re = /https?:\/\/seatofpower\.online\/?(?=$|[\s)"'.,!])/g;
+  return re.test(t) ? t.replace(re, L) : (t ? t + " " : "") + L; };
+// Who arrived from a card: the tag from the address, kept once per device.
+export const ARRIVAL_KEY = "sop_from_card";
 export const dailyLink = (n) => SHARE_URL + "/?daily=" + n;
 const sq = (v) => (v > 0 ? "🟩" : v < 0 ? "🟥" : "⬜");
 export const dailyShare = (n, opt, pct) => {
