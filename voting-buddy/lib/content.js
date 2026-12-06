@@ -41,4 +41,10 @@ const INCIDENTS = {
   other: 'Other',
 };
 
-module.exports = { STATES, PVC, MODE, CHECKINS, CHECKIN, INCIDENTS };
+const WILL_VOTE = {
+  yes: 'Yes, definitely',
+  likely: 'Probably',
+  unsure: 'Not sure yet',
+};
+
+module.exports = { WILL_VOTE, STATES, PVC, MODE, CHECKINS, CHECKIN, INCIDENTS };

@@ -1,5 +1,5 @@
 // Server-rendered HTML. No client JavaScript, no web fonts, no images: pages stay tiny for 2G/Opera Mini.
-const { STATES, PVC, MODE, CHECKINS, CHECKIN, INCIDENTS } = require('./content');
+const { STATES, PVC, MODE, CHECKINS, CHECKIN, INCIDENTS, WILL_VOTE } = require('./content');
 
 const esc = (v) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -79,13 +79,45 @@ function home() {
   return layout('Go vote together', `
 <h1>Don't go to vote alone.<br>Go with your buddies.</h1>
 <p>Get 2–5 students together, meet at one point, and walk to your polling unit as a group on election day. It's safer, easier, and you're much more likely to actually go.</p>
-<div class="card"><b>🔒 Invite only.</b> You join through an invite link from your class rep, hall rep, or a buddy. Got one? Just open it.</div>
+<p><a class="btn" href="/request">Request a link</a></p>
+<div class="card"><b>🔒 Invite only.</b> Request a link and we'll check your details and send you your own sign-up link on WhatsApp or email. Already got a link from a buddy or class rep? Just open it.</div>
 <div class="card"><h2 style="margin-top:0">How it works</h2><ol class="steps">
 <li><b>Open your invite link</b> and sign up. Tell us your PVC status and where you're registered.</li>
 <li><b>Get into a buddy group</b> of 2–5, ideally at the same polling unit or ward.</li>
 <li><b>Agree a meeting point and time</b>, and walk the route once before election day.</li>
 <li><b>Election day:</b> meet, go together, vote, check in, and come back together.</li></ol></div>
 <p class="muted">Already signed up? Open the private link we gave you (check your WhatsApp "message yourself" chat). Lost it? Ask your campus coordinator to resend it.</p>`);
+}
+
+function requestForm({ values = {}, error, campuses = [] }) {
+  const v = values;
+  const radios = (name, obj) => Object.entries(obj)
+    .map(([k, o]) => `<label><input type="radio" name="${name}" value="${k}"${v[name] === k ? ' checked' : ''} required> ${esc(typeof o === 'string' ? o : o.label)}</label>`).join('');
+  return layout('Request a link', `
+<h1>Request a link</h1>
+<p>Tell us a bit about you. We'll check your details and send your personal sign-up link to your WhatsApp or email.</p>
+${flash(error, 'err')}
+<form method="post" action="/request" class="card">
+<div style="position:absolute;left:-9999px" aria-hidden="true"><label>Leave empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
+<label for="name">Full name</label><input id="name" name="name" maxlength="60" required value="${esc(v.name)}" autocomplete="name">
+<label for="email">Email</label><input id="email" name="email" type="email" maxlength="100" required value="${esc(v.email)}" autocomplete="email">
+<label for="phone">WhatsApp number</label><input id="phone" name="phone" inputmode="tel" required placeholder="0803 123 4567" value="${esc(v.phone)}">
+<label for="campus">University / polytechnic / college</label>
+<input id="campus" name="campus_name" list="campus-list" maxlength="80" required placeholder="e.g. University of Lagos (UNILAG)" value="${esc(v.campus_name)}">
+<datalist id="campus-list">${campuses.map((c) => `<option value="${esc(c.name)}">`).join('')}</datalist>
+<label for="course">Course of study</label><input id="course" name="course" maxlength="80" required placeholder="e.g. Law" value="${esc(v.course)}">
+<label for="level">Level <span class="muted">(optional)</span></label><input id="level" name="level" maxlength="20" placeholder="e.g. 300L" value="${esc(v.level)}">
+<label>PVC status</label><div class="radio">${radios('pvc_status', PVC)}</div>
+<label>Will you vote in the next election?</label><div class="radio">${radios('will_vote', WILL_VOTE)}</div>
+<label for="note">Anything else? <span class="muted">(optional)</span></label><input id="note" name="note" maxlength="200" placeholder="e.g. I want to bring my roommates">
+<p><button class="btn" type="submit">Send request</button></p>
+</form>`);
+}
+
+function requestThanks(name) {
+  return layout('Request sent', `<h1>Thanks, ${esc(name)} 🙌</h1>
+<div class="card">Your request has been sent. We'll check your details and send your personal sign-up link to your WhatsApp or email. It usually doesn't take long.</div>
+<p class="hint">The link will be for you only and works once, so don't forward it.</p>`);
 }
 
 function inviteOnly() {
@@ -95,7 +127,7 @@ function inviteOnly() {
 }
 
 function signup({ values = {}, error, invite, campuses = [] }) {
-  const v = values;
+  const v = { ...(invite.prefill || {}), ...values };
   const stateOpts = options([['', 'Choose state'], ...STATES.map((s) => [s, s])], v.state || '');
   const radios = (name, obj) => Object.entries(obj)
     .map(([k, o]) => `<label><input type="radio" name="${name}" value="${k}"${v[name] === k ? ' checked' : ''} required> ${esc(o.label)}</label>`).join('');
@@ -104,7 +136,7 @@ function signup({ values = {}, error, invite, campuses = [] }) {
 <p class="muted">${invite.kind === 'national' ? '' : `${esc(invite.campusName)} · `}${esc(invite.label || '')}</p>
 ${flash(error, 'err')}
 <form method="post" action="/join" class="card">
-<input type="hidden" name="${{ group: 'i', captain: 'cap', national: 'n' }[invite.kind]}" value="${esc(invite.token)}">
+<input type="hidden" name="${{ group: 'i', captain: 'cap', national: 'n', request: 'r' }[invite.kind]}" value="${esc(invite.token)}">
 <label for="name">First name</label><input id="name" name="name" maxlength="40" required value="${esc(v.name)}" autocomplete="given-name">
 <label for="phone">WhatsApp number</label><input id="phone" name="phone" inputmode="tel" required placeholder="0803 123 4567" value="${esc(v.phone)}">
 ${invite.kind === 'national' ? `<label for="campus">Your university / polytechnic / college</label>
@@ -378,7 +410,32 @@ ${election || board.some((g) => g.last) || incidents.length ? electionBoard({ bo
 
 /* ---------- Admin (national) ---------- */
 
-function admin({ national, key, totals, campuses, coordinators, incidents, requests = [], election, electionDate, banner, ticker, tickerLive, base, msg }) {
+function sendLinkButtons(r, base) {
+  const link = `${base}/join?r=${r.invite}`;
+  const text = `Hi ${r.name}, your Voting Buddy request is approved 🎉 Sign up here. This link is only for you and works once, so please don't forward it: ${link}`;
+  const mail = `mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent('Your Voting Buddy sign-up link')}&body=${encodeURIComponent(text)}`;
+  return `<a class="btn sm wa" href="${esc(waTo(r.phone, text))}">Send on WhatsApp</a> <a class="btn sm alt" href="${esc(mail)}">Send by email</a>`;
+}
+
+function linkRequestsBlock({ pending, approved }, sentReq, root, base) {
+  const rows = pending.map((r) => `<tr><td><b>${esc(r.name)}</b><br><span class="hint">${esc(prettyPhone(r.phone))}<br>${esc(r.email)}</span></td>
+<td>${esc(r.campus_name)}<br><span class="hint">${esc(r.course)}${r.level ? ` · ${esc(r.level)}` : ''}</span></td>
+<td>${pvcTag(r.pvc_status)}<br><span class="hint">Will vote: ${esc(WILL_VOTE[r.will_vote] || r.will_vote)}</span>${r.note ? `<br><span class="hint">"${esc(r.note)}"</span>` : ''}</td>
+<td><span class="hint">${esc(r.created_at.slice(5, 10))} ${esc(wat(r.created_at))}</span></td>
+<td><form method="post" action="${root}/linkreq/${r.id}/approve" style="display:inline"><button class="btn sm" type="submit">Approve</button></form>
+<form method="post" action="${root}/linkreq/${r.id}/reject" style="display:inline"><button class="btn sm danger" type="submit">Reject</button></form>
+<br><a class="hint" href="${esc(waTo(r.phone, `Hi ${r.name}, thanks for requesting a Voting Buddy link. Quick check before I send it: which department and level are you in?`))}">Check them first</a></td></tr>`).join('');
+  const done = approved.map((r) => `<tr><td><b>${esc(r.name)}</b><br><span class="hint">${esc(r.campus_name)}</span></td>
+<td>${r.used_by ? '<span class="tag ok">Signed up</span>' : '<span class="tag warn">Not used yet</span>'}</td>
+<td>${r.used_by ? '' : sendLinkButtons(r, base)}</td></tr>`).join('');
+  return `<div class="card${pending.length ? ' eday' : ''}" id="linkreqs"><b>📨 Link requests (${pending.length} waiting)</b>
+<p class="hint">People who tapped "Request a link". Approve to create their personal one-time link, then send it on WhatsApp or by email.</p>
+${sentReq ? `<div class="flash ok"><b>${esc(sentReq.name)} approved.</b> Now send their link: ${sendLinkButtons(sentReq, base)}</div>` : ''}
+${rows ? `<div class="tbl"><table><tr><th>Who</th><th>School / course</th><th>PVC / vote</th><th>Asked</th><th></th></tr>${rows}</table></div>` : '<p class="muted">No new requests.</p>'}
+${done ? `<details style="margin-top:8px"><summary>Recently approved (${approved.length})</summary><div class="tbl"><table><tr><th>Who</th><th>Status</th><th></th></tr>${done}</table></div></details>` : ''}</div>`;
+}
+
+function admin({ linkReqs = { pending: [], approved: [] }, sentReq, national, key, totals, campuses, coordinators, incidents, requests = [], election, electionDate, banner, ticker, tickerLive, base, msg }) {
   const k = esc(key);
   const root = `/admin/${k}`;
   const tiles = [
@@ -403,7 +460,8 @@ ${flash(msg)}<h1>National view <span class="tag info">Admin</span></h1><p class=
 <form method="post" action="${root}/election-date" class="row" style="margin-top:12px"><label style="margin:0">Election date</label><input type="date" name="date" value="${esc(electionDate)}" style="width:auto"><button class="btn sm alt" type="submit">Save</button></form>
 <p class="hint">Used for the campaign blackout: the ad ticker switches off automatically from the day before through election day.</p></div>
 
-${national ? `<div class="card eday"><b>🔗 National sign-up link</b> <span class="muted">(${national.count} people joined without a captain link)</span>
+${linkRequestsBlock(linkReqs, sentReq, root, base)}
+${national ? `<div class="card"><b>🔗 National sign-up link</b> <span class="muted">(${national.count} people joined without a captain link)</span>
 <p class="hint">Works for any campus. Students type or pick their school, and new campuses are created automatically. Share it privately, not in big open groups.</p>
 <input readonly value="${esc(national.link)}" aria-label="National sign-up link"><p class="row"><a class="btn sm wa" href="${esc(waText(`Join Voting Buddy so we go to vote together 🗳️ Private link, please don't post it publicly: ${national.link}`))}">Share on WhatsApp</a></p>
 <p class="hint">To kill this link and get a new one, ask your developer to change NATIONAL_INVITE on Railway.</p></div>` : ''}
@@ -475,4 +533,4 @@ function message(title, text, kind = 'err') {
   return layout(title, `<h1>${esc(title)}</h1>${flash(text, kind)}<p><a href="/">← Home</a></p>`);
 }
 
-module.exports = { setChrome, home, inviteOnly, signup, welcome, me, card, cardSvg, groupInvite, campusView, admin, pvcGuide, electionDay, privacy, message, esc };
+module.exports = { setChrome, home, requestForm, requestThanks, inviteOnly, signup, welcome, me, card, cardSvg, groupInvite, campusView, admin, pvcGuide, electionDay, privacy, message, esc };

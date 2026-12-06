@@ -97,6 +97,25 @@ function addCol(table, col, def) {
 addCol('users', 'verified', 'INTEGER NOT NULL DEFAULT 0');
 addCol('users', 'verified_at', 'TEXT');
 addCol('users', 'group_request_at', 'TEXT');
+addCol('users', 'email', 'TEXT');
+addCol('users', 'course', 'TEXT');
+db.exec(`CREATE TABLE IF NOT EXISTS link_requests (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  campus_name TEXT NOT NULL,
+  course TEXT NOT NULL,
+  level TEXT,
+  pvc_status TEXT NOT NULL,
+  will_vote TEXT NOT NULL,
+  note TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  invite TEXT UNIQUE,
+  used_by INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  decided_at TEXT
+)`);
 addCol('groups', 'invite', 'TEXT');
 addCol('coordinators', 'active', 'INTEGER NOT NULL DEFAULT 1');
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS groups_invite ON groups(invite)');
