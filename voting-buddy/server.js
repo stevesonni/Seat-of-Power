@@ -9,6 +9,9 @@ const ADMIN_KEYS = [...(process.env.ADMIN_KEYS || '').split(','), process.env.AD
   .map((k) => k.trim()).filter((k) => k.length >= 12);
 const SMS_KEY = (process.env.SMS_KEY || '').length >= 12 ? process.env.SMS_KEY : '';
 const SMS_NUMBER = process.env.SMS_NUMBER || '';
+// Optional national sign-up link (any campus): /join?n=<NATIONAL_INVITE>
+const NATIONAL_INVITE = (process.env.NATIONAL_INVITE || '').length >= 16 ? process.env.NATIONAL_INVITE : '';
+const NATIONAL_NAME = process.env.NATIONAL_INVITE_NAME || 'Voting Buddy Team';
 const MAX_GROUP = 5;
 
 /* ---------- helpers ---------- */
@@ -267,7 +270,8 @@ function campusRoute(req, res, { cid, root, viewer, coord, action, body, url, is
   return send(res, 200, V.campusView({ root, viewer, coord, campus, filter, base: baseUrl(req), election: electionOn(), approved, ...campusData(cid, filter) }));
 }
 
-function resolveInvite({ cap, i }) {
+function resolveInvite({ cap, i, n }) {
+  if (n) return NATIONAL_INVITE && n === NATIONAL_INVITE ? { kind: 'national', token: n, campusId: null, campusName: '', captainId: null, label: `Invited by ${NATIONAL_NAME}` } : null;
   if (i) {
     const g = q('SELECT * FROM groups WHERE invite = ?').get(clean(i, 64));
     if (!g) return null;
@@ -311,18 +315,20 @@ async function handle(req, res) {
   // Sign up: invite only (captain link or group invite link).
   if (path === '/join') {
     const src = isPost ? body : Object.fromEntries(url.searchParams);
-    const invite = resolveInvite({ cap: src.cap, i: src.i });
+    const invite = resolveInvite({ cap: src.cap, i: src.i, n: src.n });
+    const campuses = q('SELECT name FROM campuses ORDER BY name').all();
     if (!invite) {
-      if (src.cap || src.i) return badLink(req, res, 'Invite not valid', 'This invite link is not valid or has been reset. Ask for a new one.');
+      if (src.cap || src.i || src.n) return badLink(req, res, 'Invite not valid', 'This invite link is not valid or has been reset. Ask for a new one.');
       return send(res, 403, V.inviteOnly());
     }
     if (invite.kind === 'group' && groupCount(invite.group.id) >= MAX_GROUP) return send(res, 409, V.message('Group full', 'This group is full. Ask your class rep about another group.'));
-    if (!isPost) return send(res, 200, V.signup({ invite }));
+    if (!isPost) return send(res, 200, V.signup({ invite, campuses }));
     const v = {
       name: clean(body.name, 40), phone: clean(body.phone, 20), pvc_status: body.pvc_status, mode: body.mode, state: body.state,
       lga: clean(body.lga, 60), ward: clean(body.ward, 60), pu_code: clean(body.pu_code, 20), consent: body.consent,
     };
-    const fail = (error) => send(res, 400, V.signup({ values: v, error, invite }));
+    v.campus_name = clean(body.campus_name, 80);
+    const fail = (error) => send(res, 400, V.signup({ values: v, error, invite, campuses }));
     if (limited(req, 'signup', 20, 3600_000)) return fail('Too many sign-ups from this connection. Try again in an hour.');
     const phone = normPhone(v.phone);
     if (!v.name) return fail('Please enter your first name.');
@@ -332,6 +338,11 @@ async function handle(req, res) {
     if (!STATES.includes(v.state) || !v.lga) return fail('Please enter the state and LGA where you are registered.');
     if (!v.consent) return fail('Please tick the consent box to continue.');
     if (q('SELECT 1 FROM users WHERE phone = ?').get(phone)) return fail('This number is already signed up. Open your private link, or ask your coordinator to resend it.');
+    if (invite.kind === 'national') {
+      if (v.campus_name.length < 3) return fail('Please enter your university, polytechnic or college.');
+      const existing = q('SELECT id FROM campuses WHERE lower(name) = lower(?)').get(v.campus_name);
+      invite.campusId = existing ? existing.id : q('INSERT INTO campuses (name,state) VALUES (?,?)').run(v.campus_name, v.state).lastInsertRowid;
+    }
     const t = token();
     q(`INSERT INTO users (token,name,phone,campus_id,captain_id,pvc_status,mode,state,lga,ward,pu_code) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
       .run(t, v.name, phone, invite.campusId, invite.captainId, v.pvc_status, v.mode, v.state, v.lga, v.ward, v.pu_code.toUpperCase());
@@ -468,7 +479,8 @@ async function handle(req, res) {
     const coordinators = q('SELECT co.*, ca.name campus FROM coordinators co JOIN campuses ca ON ca.id = co.campus_id ORDER BY ca.name').all();
     const incidents = q(`SELECT i.*, u.name, u.phone, ca.name campus FROM incidents i JOIN users u ON u.id = i.user_id JOIN campuses ca ON ca.id = i.campus_id
       WHERE i.resolved = 0 ORDER BY i.id DESC LIMIT 100`).all();
-    return send(res, 200, V.admin({
+    const national = NATIONAL_INVITE ? { link: `${baseUrl(req)}/join?n=${NATIONAL_INVITE}`, count: q('SELECT COUNT(*) n FROM users WHERE captain_id IS NULL').get().n } : null;
+    return send(res, 200, V.admin({ national,
       key: r[1], totals, campuses, coordinators, incidents,
       requests: q(`SELECT u.*, ca.name campus, c.name captain_name FROM users u JOIN campuses ca ON ca.id = u.campus_id LEFT JOIN captains c ON c.id = u.captain_id
         WHERE u.verified = 0 AND u.group_request_at IS NOT NULL ORDER BY u.group_request_at LIMIT 200`).all(), election: electionOn(), electionDate: getSetting('election_date'), banner: getSetting('banner'),

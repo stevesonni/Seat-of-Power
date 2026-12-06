@@ -94,19 +94,23 @@ function inviteOnly() {
 <p class="muted">Already signed up? Open your private link instead.</p>`);
 }
 
-function signup({ values = {}, error, invite }) {
+function signup({ values = {}, error, invite, campuses = [] }) {
   const v = values;
   const stateOpts = options([['', 'Choose state'], ...STATES.map((s) => [s, s])], v.state || '');
   const radios = (name, obj) => Object.entries(obj)
     .map(([k, o]) => `<label><input type="radio" name="${name}" value="${k}"${v[name] === k ? ' checked' : ''} required> ${esc(o.label)}</label>`).join('');
   return layout('Sign up', `
 <h1>Sign up</h1>
-<p class="muted">${esc(invite.campusName)}${invite.label ? ` · ${esc(invite.label)}` : ''}</p>
+<p class="muted">${invite.kind === 'national' ? '' : `${esc(invite.campusName)} · `}${esc(invite.label || '')}</p>
 ${flash(error, 'err')}
 <form method="post" action="/join" class="card">
-<input type="hidden" name="${invite.kind === 'group' ? 'i' : 'cap'}" value="${esc(invite.token)}">
+<input type="hidden" name="${{ group: 'i', captain: 'cap', national: 'n' }[invite.kind]}" value="${esc(invite.token)}">
 <label for="name">First name</label><input id="name" name="name" maxlength="40" required value="${esc(v.name)}" autocomplete="given-name">
 <label for="phone">WhatsApp number</label><input id="phone" name="phone" inputmode="tel" required placeholder="0803 123 4567" value="${esc(v.phone)}">
+${invite.kind === 'national' ? `<label for="campus">Your university / polytechnic / college</label>
+<input id="campus" name="campus_name" list="campus-list" maxlength="80" required placeholder="e.g. University of Lagos (UNILAG)" value="${esc(v.campus_name)}">
+<datalist id="campus-list">${campuses.map((c) => `<option value="${esc(c.name)}">`).join('')}</datalist>
+<p class="hint">Pick from the list if your school is there, otherwise type its full name.</p>` : ''}
 <label>Where is your PVC registered?</label><div class="radio">${radios('mode', MODE)}</div>
 <label>PVC status</label><div class="radio">${radios('pvc_status', PVC)}</div>
 <label for="state">State you're registered in</label><select id="state" name="state" required>${stateOpts}</select>
@@ -374,7 +378,7 @@ ${election || board.some((g) => g.last) || incidents.length ? electionBoard({ bo
 
 /* ---------- Admin (national) ---------- */
 
-function admin({ key, totals, campuses, coordinators, incidents, requests = [], election, electionDate, banner, ticker, tickerLive, base, msg }) {
+function admin({ national, key, totals, campuses, coordinators, incidents, requests = [], election, electionDate, banner, ticker, tickerLive, base, msg }) {
   const k = esc(key);
   const root = `/admin/${k}`;
   const tiles = [
@@ -399,6 +403,10 @@ ${flash(msg)}<h1>National view <span class="tag info">Admin</span></h1><p class=
 <form method="post" action="${root}/election-date" class="row" style="margin-top:12px"><label style="margin:0">Election date</label><input type="date" name="date" value="${esc(electionDate)}" style="width:auto"><button class="btn sm alt" type="submit">Save</button></form>
 <p class="hint">Used for the campaign blackout: the ad ticker switches off automatically from the day before through election day.</p></div>
 
+${national ? `<div class="card eday"><b>🔗 National sign-up link</b> <span class="muted">(${national.count} people joined without a captain link)</span>
+<p class="hint">Works for any campus. Students type or pick their school, and new campuses are created automatically. Share it privately, not in big open groups.</p>
+<input readonly value="${esc(national.link)}" aria-label="National sign-up link"><p class="row"><a class="btn sm wa" href="${esc(waText(`Join Voting Buddy so we go to vote together 🗳️ Private link, please don't post it publicly: ${national.link}`))}">Share on WhatsApp</a></p>
+<p class="hint">To kill this link and get a new one, ask your developer to change NATIONAL_INVITE on Railway.</p></div>` : ''}
 <div class="card"><b>📢 Banner for everyone</b><p class="hint">Use for plan changes, e.g. "Election moved to Saturday 25th. Same meeting points." Only post what INEC has officially confirmed.</p>
 <form method="post" action="${root}/banner"><input name="banner" maxlength="200" value="${esc(banner)}" placeholder="Message shown at the top of every page"><p class="row"><button class="btn sm" type="submit">Save banner</button><button class="btn sm grey" name="clear" value="1" type="submit">Clear</button></p></form></div>
 
