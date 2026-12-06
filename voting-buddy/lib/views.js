@@ -340,7 +340,7 @@ ${s.verified ? `<form method="post" action="${esc(root)}/unverify/${s.id}?f=${fi
   const capRows = captains.map((c) => {
     const link = `${base}/join?cap=${c.code}`;
     return `<tr><td><b>${esc(c.name)}</b></td><td>${c.signups}</td><td>${c.grouped}</td>
-<td><a class="btn sm wa" href="${esc(waText(`Hi ${c.name}, this is your private Voting Buddy captain link. Only send it directly to people you trust in your class/hall. Don't post it in big groups: ${link}`))}">Send link</a></td></tr>`;
+<td><a class="btn sm wa" href="${esc(waText(`Hi ${c.name}, this is your private Voting Buddy captain link. Only send it directly to people you trust in your class/hall. Don't post it in big groups: ${link}`))}">Send link</a><br><input readonly value="${esc(link)}" style="margin-top:6px;font-size:.8rem;padding:6px" aria-label="Sign-up link for ${esc(c.name)}"></td></tr>`;
   }).join('');
 
   const squads = homeSquads.map((h) => `<li><b>${esc(h.state)} / ${esc(h.lga)}</b>: ${h.n} student${h.n > 1 ? 's' : ''} <span class="hint">(${esc(h.names)})</span></li>`).join('');
