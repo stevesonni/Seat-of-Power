@@ -221,7 +221,9 @@ function campusData(cid, filter) {
     WHERE campus_id = ? AND mode = 'home' GROUP BY state, lower(lga) ORDER BY n DESC`).all(cid);
   const incidents = q(`SELECT i.*, u.name, u.phone, g.name group_name FROM incidents i JOIN users u ON u.id = i.user_id
     LEFT JOIN groups g ON g.id = i.group_id WHERE i.campus_id = ? AND i.resolved = 0 ORDER BY i.id DESC`).all(cid);
-  return { stats: campusStats(cid), students, groups, captains, homeSquads, board: electionBoard(cid), incidents };
+  const requests = q(`SELECT u.*, c.name captain_name FROM users u LEFT JOIN captains c ON c.id = u.captain_id
+    WHERE u.campus_id = ? AND u.verified = 0 AND u.group_request_at IS NOT NULL ORDER BY u.group_request_at`).all(cid);
+  return { stats: campusStats(cid), students, groups, captains, homeSquads, board: electionBoard(cid), incidents, requests };
 }
 
 function csvCell(v) {
@@ -242,7 +244,8 @@ function campusRoute(req, res, { cid, root, viewer, coord, action, body, url, is
   if (isPost && (r = action.match(/^\/(verify|unverify)\/(\d+)$/))) {
     q(`UPDATE users SET verified = ?, verified_at = ${r[1] === 'verify' ? "datetime('now')" : 'NULL'} WHERE id = ? AND campus_id = ?`)
       .run(r[1] === 'verify' ? 1 : 0, Number(r[2]), cid);
-    return redirect(res, `${root}?f=${encodeURIComponent(url.searchParams.get('f') || body.f || 'unverified')}`);
+    const back = `${root}?f=${encodeURIComponent(url.searchParams.get('f') || body.f || 'unverified')}`;
+    return redirect(res, r[1] === 'verify' ? `${back}&ok=${Number(r[2])}` : back);
   }
   if (isPost && (r = action.match(/^\/incident\/(\d+)\/resolve$/))) {
     q('UPDATE incidents SET resolved = 1 WHERE id = ? AND campus_id = ?').run(Number(r[1]), cid);
@@ -260,7 +263,8 @@ function campusRoute(req, res, { cid, root, viewer, coord, action, body, url, is
   if (isPost) return redirect(res, root);
   const f = url.searchParams.get('f');
   const filter = ['nogroup', 'unverified', 'nopvc', 'home', 'all'].includes(f) ? f : 'nogroup';
-  return send(res, 200, V.campusView({ root, viewer, coord, campus, filter, base: baseUrl(req), election: electionOn(), ...campusData(cid, filter) }));
+  const approved = url.searchParams.get('ok') ? q('SELECT * FROM users WHERE id = ? AND campus_id = ? AND verified = 1').get(Number(url.searchParams.get('ok')), cid) : null;
+  return send(res, 200, V.campusView({ root, viewer, coord, campus, filter, base: baseUrl(req), election: electionOn(), approved, ...campusData(cid, filter) }));
 }
 
 function resolveInvite({ cap, i }) {
@@ -398,6 +402,10 @@ async function handle(req, res) {
         return renderMe(req, res, userByToken(user.token), 'Plan saved. Tell your buddies!');
       }
     }
+    if (action === '/request') {
+      if (!user.verified && !user.group_request_at) q("UPDATE users SET group_request_at = datetime('now') WHERE id = ?").run(user.id);
+      return renderMe(req, res, userByToken(user.token), "Request sent. You'll get a WhatsApp message when you're approved.");
+    }
     if (action === '/checkin') {
       if (!electionOn()) return renderMe(req, res, user, null, 'Check-ins open on election day.');
       if (!CHECKIN[body.status]) return redirect(res, back);
@@ -461,7 +469,9 @@ async function handle(req, res) {
     const incidents = q(`SELECT i.*, u.name, u.phone, ca.name campus FROM incidents i JOIN users u ON u.id = i.user_id JOIN campuses ca ON ca.id = i.campus_id
       WHERE i.resolved = 0 ORDER BY i.id DESC LIMIT 100`).all();
     return send(res, 200, V.admin({
-      key: r[1], totals, campuses, coordinators, incidents, election: electionOn(), electionDate: getSetting('election_date'), banner: getSetting('banner'),
+      key: r[1], totals, campuses, coordinators, incidents,
+      requests: q(`SELECT u.*, ca.name campus, c.name captain_name FROM users u JOIN campuses ca ON ca.id = u.campus_id LEFT JOIN captains c ON c.id = u.captain_id
+        WHERE u.verified = 0 AND u.group_request_at IS NOT NULL ORDER BY u.group_request_at LIMIT 200`).all(), election: electionOn(), electionDate: getSetting('election_date'), banner: getSetting('banner'),
       ticker: { text: getSetting('ticker_text'), link: getSetting('ticker_link') }, tickerLive: tickerLive(), base: baseUrl(req),
     }));
   }

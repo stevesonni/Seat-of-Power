@@ -96,6 +96,7 @@ function addCol(table, col, def) {
 }
 addCol('users', 'verified', 'INTEGER NOT NULL DEFAULT 0');
 addCol('users', 'verified_at', 'TEXT');
+addCol('users', 'group_request_at', 'TEXT');
 addCol('groups', 'invite', 'TEXT');
 addCol('coordinators', 'active', 'INTEGER NOT NULL DEFAULT 1');
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS groups_invite ON groups(invite)');

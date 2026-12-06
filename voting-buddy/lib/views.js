@@ -161,7 +161,10 @@ ${user.pvc_status !== 'have' ? '<p class="hint">Need help? <a href="/pvc">See th
       ? `<div class="card"><b>Start a group</b><p class="hint">You'll get a private invite link to send to 1–4 friends. Best if you all vote at the same polling unit or ward.</p>
 <form method="post" action="/me/${t}/group/create"><label for="gname">Group name <span class="muted">(optional)</span></label>
 <input id="gname" name="name" maxlength="40" placeholder="e.g. Moremi Hall Squad"><p><button class="btn" type="submit">Create group</button></p></form></div>`
-      : `<div class="card"><b>⏳ Waiting for verification</b><p>To <b>start</b> a group, your coordinator has to verify you first. They may message you on WhatsApp.</p></div>`)
+      : user.group_request_at
+        ? `<div class="card"><b>✅ Request sent</b><p>You asked to start a group. You'll get a WhatsApp message once you're approved. Then open your private link and tap <b>Create group</b>.</p></div>`
+        : `<div class="card"><b>Want to start a group?</b><p>Leaders must be approved first. Tap below and we'll message you on WhatsApp once you're approved.</p>
+<form method="post" action="/me/${t}/request"><button class="btn" type="submit">Ask to start a group</button></form></div>`)
       + `<div class="card"><b>Joining a friend's group?</b><p class="hint">Ask the group leader for their invite link and open it. That's the only way in.</p></div>`;
   } else {
     const inviteLink = `${base}/g/${group.invite}`;
@@ -288,7 +291,22 @@ function electionBoard({ board, incidents, root, election }) {
 <div class="tbl"><table><tr><th>Group (${silentN} silent)</th><th>Buddies</th><th>Last check-in</th></tr>${rows || '<tr><td colspan="3" class="muted">No groups.</td></tr>'}</table></div>`;
 }
 
-function campusView({ root, viewer, coord, campus, stats, students, groups, captains, homeSquads, filter, base, election, board, incidents, msg }) {
+function approvedFlash(u, base) {
+  if (!u) return '';
+  const text = `Hi ${u.name}, you're approved to start a Voting Buddy group 🎉 Open your private link and tap "Create group", then send the invite link to your buddies: ${base}/me/${u.token}\n(Private link, don't share it.)`;
+  return `<div class="flash ok"><b>${esc(u.name)} is approved.</b> Now tell them: <a class="btn sm wa" href="${esc(waTo(u.phone, text))}">Send approval on WhatsApp</a></div>`;
+}
+
+function requestsTable(requests, actionFor, base, showCampus = false) {
+  if (!requests.length) return '<p class="muted">No pending requests.</p>';
+  return `<div class="tbl"><table><tr><th>Name</th>${showCampus ? '<th>Campus</th>' : ''}<th>Registered at</th><th>PVC</th><th>Asked</th><th></th></tr>${requests.map((u) => `<tr>
+<td><b>${esc(u.name)}</b><br><a class="hint" href="${esc(waTo(u.phone))}">${esc(prettyPhone(u.phone))}</a>${u.captain_name ? `<br><span class="hint">via ${esc(u.captain_name)}</span>` : ''}</td>
+${showCampus ? `<td>${esc(u.campus)}</td>` : ''}<td>${esc(u.state)} / ${esc(u.lga)}${u.ward ? `<br>${esc(u.ward)}` : ''}</td><td>${pvcTag(u.pvc_status)}</td><td>${esc(wat(u.group_request_at))}</td>
+<td><form method="post" action="${esc(actionFor(u))}"><button class="btn sm" type="submit">Approve</button></form>
+<a class="hint" href="${esc(waTo(u.phone, `Hi ${u.name}, before I approve your Voting Buddy group, can you confirm who you are? (name, department, level)`))}">Check them first</a></td></tr>`).join('')}</table></div>`;
+}
+
+function campusView({ root, viewer, coord, campus, stats, students, groups, captains, homeSquads, filter, base, election, board, incidents, requests = [], approved, msg }) {
   const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
   const tiles = [
     [stats.total, 'Signups'], [`${stats.verified}`, 'Verified'],
@@ -331,6 +349,10 @@ ${s.verified ? `<form method="post" action="${esc(root)}/unverify/${s.id}?f=${fi
 ${flash(msg)}
 ${viewer === 'admin' ? `<p><a href="${esc(root.replace(/\/campus\/\d+$/, ''))}">← National view</a> <span class="tag info">Admin</span></p>` : ''}
 <h1>${esc(campus.name)}</h1><p class="muted">${coord ? `Coordinator: ${esc(coord.name)} · ` : ''}<a href="${esc(root)}/export.csv">Download CSV</a> · 🔒 Don't share this page or its link.</p>
+${approvedFlash(approved, base)}
+<div class="card${requests.length ? ' eday' : ''}"><b>🙋 Requests to start a group (${requests.length})</b>
+<p class="hint">Confirm who they are first (WhatsApp them, or you know them). Approve, then send the approval message.</p>
+${requestsTable(requests, (u) => `${root}/verify/${u.id}?f=${filter}`, base)}</div>
 <div class="tiles">${tiles}</div>
 ${election || board.some((g) => g.last) || incidents.length ? electionBoard({ board, incidents, root, election }) : ''}
 <div class="card"><b>PVC pipeline</b><ul>${pipeline}</ul><p class="hint">Push "not collected" students into group trips to the INEC office.</p></div>
@@ -352,7 +374,7 @@ ${election || board.some((g) => g.last) || incidents.length ? electionBoard({ bo
 
 /* ---------- Admin (national) ---------- */
 
-function admin({ key, totals, campuses, coordinators, incidents, election, electionDate, banner, ticker, tickerLive, base, msg }) {
+function admin({ key, totals, campuses, coordinators, incidents, requests = [], election, electionDate, banner, ticker, tickerLive, base, msg }) {
   const k = esc(key);
   const root = `/admin/${k}`;
   const tiles = [
@@ -386,6 +408,9 @@ ${flash(msg)}<h1>National view <span class="tag info">Admin</span></h1><p class=
 <label>Link <span class="muted">(optional, https://)</span></label><input name="link" maxlength="300" value="${esc(ticker.link)}">
 <p class="row"><button class="btn sm" type="submit">Save ticker</button><button class="btn sm grey" name="clear" value="1" type="submit">Remove</button></p></form></div>
 
+<div class="card${requests.length ? ' eday' : ''}"><b>🙋 Requests to start a group, all campuses (${requests.length})</b>
+<p class="hint">Approving takes you to that campus page with a one-tap WhatsApp approval message.</p>
+${requestsTable(requests, (u) => `${root}/campus/${u.campus_id}/verify/${u.id}?f=nogroup`, base, true)}</div>
 ${incidents.length ? `<h2>Open problems (all campuses)</h2><div class="tbl"><table><tr><th>Time</th><th>Campus</th><th>Problem</th><th>Who</th></tr>${inc}</table></div>` : ''}
 
 <h2>Campuses</h2>
